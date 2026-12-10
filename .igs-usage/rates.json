@@ -1,0 +1,30 @@
+{
+  "claude-opus-5-5": {
+    "input_rate_per_unit": 0.000004,
+    "output_rate_per_unit": 0.00002,
+    "cache_read_rate_per_unit": 0.0000002,
+    "cache_write_rate_per_unit": 0.000005,
+    "cache_write_long_rate_per_unit": 0.000008
+  },
+  "claude-sonnet-5-5": {
+    "input_rate_per_unit": 0.000002,
+    "output_rate_per_unit": 0.00001,
+    "cache_read_rate_per_unit": 0.0000002,
+    "cache_write_rate_per_unit": 0.0000025,
+    "cache_write_long_rate_per_unit": 0.000004
+  },
+  "claude-sonnet-5": {
+    "input_rate_per_unit": 0.000002,
+    "output_rate_per_unit": 0.00001,
+    "cache_read_rate_per_unit": 0.0000002,
+    "cache_write_rate_per_unit": 0.0000025,
+    "cache_write_long_rate_per_unit": 0.000004
+  },
+  "claude-haiku-4-5-20251001": {
+    "input_rate_per_unit": 0.000001,
+    "output_rate_per_unit": 0.000005,
+    "cache_read_rate_per_unit": 0.0000001,
+    "cache_write_rate_per_unit": 0.00000125,
+    "cache_write_long_rate_per_unit": 0.000002
+  }
+}

@@ -1,0 +1,90 @@
+name: "CI — structural gate"
+
+# The static gates on every pull request into main, and again on main after a merge. They include
+# every gate of the retired AWS CodeBuild buildspec (decision A15: GitHub only), plus the kit
+# check. Nothing here signs in to an app, starts a device or needs a secret. Device runs:
+# devicefarm.yml. Register: GITHUB-SETUP.md (R1).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Static gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the audit gate's "changed" mode and impact-map:changed diff the branch
+          # against its base. The audit script fails (exit 2) on an unresolvable base rather than
+          # reporting a false PASS.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install dependencies
+        # The shared packages are npm workspaces (packages/); npm ci builds them in `prepare`.
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint (zero-tolerance gate — no --fix, fails on any warning)
+        run: npm run lint:pre-commit
+
+      - name: Kit files match the kit
+        run: npx sync-kit --check
+
+      - name: Audit gate — structural policy (changed files on a PR, everything on main)
+        env:
+          REVIEW_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            bash audit/scripts/automation-review.sh changed
+          else
+            bash audit/scripts/automation-review.sh all
+          fi
+
+      - name: Impact map — conventions
+        run: npm run impact-map:check
+
+      - name: Test suites list matches the tests (warns only)
+        run: npm run suites:check
+
+      - name: Impact map — what this PR affects
+        if: github.event_name == 'pull_request'
+        env:
+          # The PR's base branch; full history is checked out, so a missing merge base is an error.
+          IMPACT_BASE: origin/${{ github.base_ref }}
+          IMPACT_STRICT: "1"
+        run: npm run impact-map:changed
+
+      - name: Impact map — page
+        if: always()
+        run: npm run impact-map
+
+      - name: Keep the impact map
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: impact-map
+          path: |
+            impact-map/impact-map.html
+            impact-map/changed.json
+          if-no-files-found: ignore
+          retention-days: 14

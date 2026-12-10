@@ -1,0 +1,13 @@
+# Business Function reuse index for the SampleWebApp web app — READ FIRST (R2 Reuse First).
+# Contract: .mcp-context/bf-manifest-schema.json (at the repo root).
+app: SampleWebApp
+version: "1.0"
+businessFunctions:
+  - id: sampleWebAppSignIn
+    name: executeSampleWebAppSignIn
+    path: businessFunction/signInBusinessFunction/sampleWebAppSignIn.ts
+    export: executeSampleWebAppSignIn
+    inputType: SampleWebAppSignInInput
+    outputType: SampleWebAppSignInOutput
+    tags: [signIn, web]
+    dependsOn: [signInPage]

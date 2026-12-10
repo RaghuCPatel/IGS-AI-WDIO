@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "wdio-mcp": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@wdio/mcp@3.14.0"],
+      "env": {
+        "BROWSERSTACK_USERNAME": "${env:BROWSERSTACK_USERNAME}",
+        "BROWSERSTACK_ACCESS_KEY": "${env:BROWSERSTACK_ACCESS_KEY}"
+      }
+    }
+  }
+}

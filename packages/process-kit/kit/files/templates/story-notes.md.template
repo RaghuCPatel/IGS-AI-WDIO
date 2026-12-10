@@ -1,0 +1,83 @@
+# <JIRA-KEY> · Story notes
+
+<!-- WHAT THIS IS: what PEOPLE know about this one story that Jira doesn't say — an AC changed
+in a meeting or a message but not in Jira, how the app was really built, what must be set up
+first (including in other apps), test data, open questions. Lives at
+`<TEST_ARTIFACTS_DIR>/story-notes.md`, beside the Jira copy `<JIRA-KEY>.md`.
+
+HOW IT GETS HERE: the Jira fetcher writes it with the story (one "Story vs app" row per Jira
+AC), or igs-plan-manual-tests creates it from this template when it is missing. It is never
+overwritten — not even by a `--force` re-fetch, so after an AC change in Jira, add or edit its
+rows here by hand. Fill it BEFORE planning: igs-plan-manual-tests stops at its notes step until the
+"Notes status" line below is set (any value other than `not filled yet`).
+
+WHO READS IT: igs-plan-manual-tests turns every point here into a numbered `CL-##` entry in
+`clarifications.md` (the file the test plan, cases and automation cite); author-/review-manual-
+tests, igs-detail-story, igs-review-test-scripts and igs-diagnose-failure read it too. The impact map reads
+the open questions and the `PRE-##` recipes cited here.
+
+RULES
+- Only a **confirmed** entry — agreed by a named Product Owner or SQA (the name is enough; the
+  person filling this file may be that PO or SQA) — can override the Jira AC. With no name it
+  counts as observed. An **observed** entry is planned as a CLARIFICATION
+  scenario, never as a requirement.
+- People edit this file. A skill writes here only what a person told it in the session and
+  approved, marked "relayed by <name>, <date>".
+- Only facts about THIS story go here. How the app behaves for every story (navigation, login
+  rules) belongs in `apps/<App>/app-behaviour.md`, the environment in `apps/<App>/app-knowledge.md`;
+  igs-close-story suggests which ones.
+- Setup that many stories need is a recipe in `app-knowledge.md` §2: cite its `PRE-##` in
+  "Preconditions and setup" instead of repeating the steps.
+- Never write a password, token or other secret here. Name the test account, not its login.
+- Delete the sections you don't need and this comment block once the file has real content. -->
+
+**Story:** <story title> · **Jira copy:** `<JIRA-KEY>.md` (fetched <fetched date>)
+**Notes status:** not filled yet
+<!-- Set to one of: `filled by <name>, <date>` · `no changes known — <name>, <date>`
+(someone checked and Jira is complete). igs-plan-manual-tests waits until this is set. -->
+**Checked on:** <environment, e.g. qa / not checked>
+
+**Status words:** `confirmed` (agreed by a named person) · `observed` (seen
+in the app, not yet agreed) · `question` (nobody knows yet).
+
+---
+
+## Story vs app
+
+<!-- One row per Jira AC is filled in for you ("Story says"). Fill "Changed to / app does" only
+where the agreed change or the app differs; leave the row blank where Jira is right. Add rows
+for changes Jira doesn't mention at all (AC "—"). igs-plan-manual-tests fills "→ CL". -->
+
+| # | AC | Story says (Jira) | Changed to / app does | Status | Confirmed by (name) | → CL |
+| - | -- | ----------------- | --------------------- | ------ | ------------------- | ---- |
+| <n> | AC<n> | <Jira AC wording, short> |  |  |  |  |
+
+## Preconditions and setup
+
+<!-- Everything that must be in place BEFORE a test of this story can run, wherever it is set
+up — this app, another app, an admin screen, a feature switch. Cite the `PRE-##` recipe from
+app-knowledge.md §2 when one exists; only story-specific setup is written out here. -->
+
+| # | What must be in place | Set up in (app › module) | Who sets it up | How to check it's in place | Recipe |
+| - | --------------------- | ------------------------ | -------------- | -------------------------- | ------ |
+| 1 | <e.g. the app's role test accounts> | — | — | — | <PRE-## from app-knowledge §2, or —> |
+
+## Test data and accounts
+
+| What | Kind | Notes |
+| ---- | ---- | ----- |
+| <e.g. a user with role X> | test account | <which account; never the password> |
+
+## Dependencies (other apps, teams, services)
+
+- <e.g. <other app> release N must be on qa · reset emails need a test mailbox>
+
+## Open questions
+
+| # | Question | Asked (whom) | Answer (who) | → CL |
+| - | -------- | ------------ | ------------ | ---- |
+| 1 | <question> | <name> | | |
+
+## Other notes
+
+- <known defects, environment quirks, things explicitly out of scope>

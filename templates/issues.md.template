@@ -1,0 +1,45 @@
+# <STORY-ID> · Issues & Deviations Tracker
+
+<!-- The single closure GATE for this story's artifacts. Every open question, 5 C's gate
+finding, coverage gap, decomposition gap, data / grounding / testability finding and review
+finding is logged here and tracked to closure. Shared by igs-plan-manual-tests and
+igs-review-manual-tests. NOTHING proceeds to human approval / igs-push-to-zephyr while a blocking
+issue is `open`. Delete instruction comments before use. -->
+
+**Story:** `<STORY-ID>`   ·   **App:** `<App>`   ·   **Jira:** `<JIRA-KEY>`
+<!-- An imported feature batch (igs-import-test-cases): Story is `FEAT-<n>`, Jira is — (imported
+batch). Its 5C-gate rows check each imported case; the AC / Scenario ref is the case's S# and
+source reference. -->
+
+<!-- RE-RUN SAFETY: if this file already exists, UPDATE it in place. Never recreate it from this
+blank template over an existing tracker — `resolved`/`deferred`/`deviation` rows are decisions,
+not drafts. Append new rows; never reset existing statuses. -->
+
+## Status legend
+
+- `open` — raised, not yet resolved. **Blocks** the next gate.
+- `fixed` — the artifact / AC was changed to resolve it (note what changed).
+- `resolved` — answered by the user / BA with a decision (note the decision).
+- `deferred` — intentionally out of this story, with a reason and where it goes instead.
+- `deviation` — proceeding WITHOUT resolving, by explicit operator override — **reason REQUIRED**.
+
+## Gate rule
+
+`igs-author-manual-tests` may not draft over an `open` blocking issue; `igs-review-manual-tests`
+cannot record "approved-for-human-sign-off" while any `open` issue remains; `igs-push-to-zephyr`
+refuses to sync while any non-`deviation` issue is `open`. An override is logged as a
+`deviation` row with a named reason — never a silent skip. A **frontier/over-tier model
+override** (see `AGENTS.md` → Model routing, Tier Guard) is also recorded here as a `deviation`.
+
+## Issues
+
+<!-- Source ∈ {tier-guard, 5C-gate, clarification, coverage, decomposition, testability, data, grounding, review}.
+`clarification` = a story-notes point (clarifications.md CL-##) still observed or unanswered; when it
+is answered, the Resolution names the person, the link and the CL-## entry that records it. Severity:
+minor while observed (doesn't block authoring; the cases stay manual-only), blocking for a question.
+Severity ∈ {blocking, minor}. Every `open` blocking row must reach fixed / resolved / deferred /
+deviation before the next gate. -->
+
+| ID | Source | AC / Scenario ref | Description | Severity | Status | Resolution / Reason | Owner | Date |
+| -- | ------ | ----------------- | ----------- | -------- | ------ | ------------------- | ----- | ---- |
+| I1 | | | | blocking | open | | | |

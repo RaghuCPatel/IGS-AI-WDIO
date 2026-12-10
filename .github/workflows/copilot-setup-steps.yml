@@ -1,0 +1,41 @@
+name: "Copilot Setup Steps"
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install dependencies
+        run: npm ci # builds the workspace packages in `prepare`
+
+      # No Appium/emulator/device provisioning here on purpose: this workflow
+      # preps the Copilot coding-agent sandbox, and per AGENTS.md rule 7,
+      # executor acceptance is static-only (tsc + lint + the audit gate).
+      # A live device/emulator run is an operator/CI concern (AWS Device Farm
+      # via devicefarm.yml, or BrowserStack) — never the coding agent's job.
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Audit gate (structural policy)
+        run: bash audit/scripts/automation-review.sh changed

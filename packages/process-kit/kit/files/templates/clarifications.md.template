@@ -1,0 +1,62 @@
+# <STORY-ID> · Clarifications
+
+<!-- WRITTEN BY THE SKILLS, NOT BY HAND. igs-plan-manual-tests creates this file from the story's
+people-edited notes (`<TEST_ARTIFACTS_DIR>/story-notes.md`) and adds an entry for every
+answered question in `issues.md`. Later sessions add or update entries from the same source. To
+change an entry, edit story-notes.md — the next planner/reviewer session copies it across.
+Lives at `<TEST_ARTIFACTS_DIR>/clarifications.md`. An app-wide fact from `apps/<App>/app-
+knowledge.md` is cited by its section, not copied here.
+
+TEST CASES: when an entry fixes an exact app text a test asserts, name the case in its
+Evidence or Effect on testing (`TC02`), so the impact map can check that case's expected data.
+
+WHAT IT IS FOR: one numbered place where the story and the app as built differ, or the story
+is silent. Test-plan rows, manual cases and automation tasks cite these IDs (CL-01 …).
+
+RULES
+- `confirmed` (agreed by a named Product Owner or SQA; the name is enough) overrides the AC
+  wording for coverage. With no name it counts as `observed`.
+- `observed` is planned as a CLARIFICATION scenario, never as a requirement, and is not
+  automated until confirmed; its `issues.md` row is `minor` (it doesn't block authoring).
+- `question` blocks the scenarios it affects; it is also an `open` blocking row in `issues.md`.
+- `superseded` keeps the entry (history) and names the entry that replaced it.
+RE-RUN SAFETY: update entries in place; never renumber or delete one. -->
+
+**Story:** `<STORY-ID>` · **App:** `<App>` · **Jira status:** <status when fetched>
+**Source:** `story-notes.md` (copied <date>)
+
+## Summary
+
+| ID | AC / part | Topic | Status | Issue |
+| -- | --------- | ----- | ------ | ----- |
+| CL-01 | AC2 | <short topic> | observed | I1 |
+
+## Entries
+
+### CL-01 — <short topic>
+
+| Field | Value |
+| ----- | ----- |
+| **Story says** | <the AC / description wording> |
+| **App does** | <what the app really does — exact labels, in order> |
+| **Agreed behaviour** | <filled once confirmed; otherwise "—"> |
+| **Seen by / date** | <name, date, environment> |
+| **Evidence** | <screenshot / recording / PR / message link> |
+| **Confirmed by** | <name — or "—"> |
+| **Status** | confirmed / observed / question / superseded by CL-## |
+| **Effect on testing** | <what the plan does because of this: what is asserted, what is not, what waits> |
+
+## Preconditions this story needs
+
+<!-- From the story notes' "Preconditions and setup". Cite the shared recipe (PRE-##) when there
+is one; manual cases copy these into their Preconditions with "set up by: …". -->
+
+| # | What must be in place | Set up in (app › module) | Recipe | Status |
+| - | --------------------- | ------------------------ | ------ | ------ |
+| 1 | <precondition> | <app › module> | PRE-01 | confirmed / observed |
+
+## History
+
+| Date | Change | By (session / skill) |
+| ---- | ------ | -------------------- |
+| <date> | CL-01 … CL-## copied from story-notes.md | igs-plan-manual-tests |

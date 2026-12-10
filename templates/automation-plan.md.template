@@ -1,0 +1,58 @@
+# <STORY-ID> · Automation Plan — <feature>
+
+<!-- Part 2 planning artifact, written by igs-plan-automation-tests BEFORE igs-detail-story writes
+story.md. Maps the APPROVED manual test cases to automation layer tasks, tiers, lead-time
+items and risks. Lives beside the manual artifacts in apps/<App>/test-artifacts/<STORY-ID>/.
+Delete instruction comments before use.
+RE-RUN SAFETY: if this file already exists, UPDATE in place — do not recreate from this blank
+template; revise only the mapping/tier/risk lines the change touches. -->
+
+**Status:** draft | APPROVED   ·   **App:** `<App>`   ·   **Planner tier:** 2
+**Jira story:** `<JIRA-KEY>`   ·   **Zephyr key(s):** `<PROJ-T####>`
+**Manual artifacts:** `apps/<App>/test-artifacts/<STORY-ID>/` (the automation spec source — **not** Zephyr)
+
+## Candidate
+
+- **Feature / slice to automate:** <what>
+- **Collision check:** <no in-flight story on the same feature files | note the overlap>
+- **Manual artifacts Status:** `APPROVED` (required before detailing)
+
+## Coverage → task mapping
+
+<!-- Which approved manual TC maps to which layer task(s). One row per manual TC — the plan is
+the coverage contract igs-detail-story inherits. Each manual TC → exactly one spec it(); the spec
+title [<MTC-ID>]: … and JSON scenario id carry the MTC-ID verbatim, the scenario's zephyrKey the
+Zephyr key (null until pushed) (the traceability spine). A case with a Zephyr key is titled
+[T####] [<MTC-ID>]: … — the key without its project prefix, first, as the Zephyr reporter reads it.
+A case not yet pushed: write `<MTC-ID> / —` and list it under Risks (its test sends no result to
+Zephyr until igs-push-to-zephyr runs; that does not block the plan). -->
+
+| Manual TC / Zephyr key | Scenario intent | Layer tasks needed | Tier |
+| ---------------------- | --------------- | ------------------------------------------------------- | ---- |
+| `<MTC-ID> / <PROJ-T####>` | | TASK-PO / TASK-BF / TASK-DATA / TASK-SPEC | 3 |
+
+## Tier plan (per task — `tech-stack.md` §3/§6)
+
+| Task | Tier | Reason (trust boundary / shared code / routine) |
+| ---- | ---- | ----------------------------------------------- |
+| TASK-SPEC | 3 | routine authoring |
+
+## Lead-time items (must pre-exist before authoring)
+
+- Test data that must be seeded: <…>
+- Missing / unstable testids or accessibility IDs (→ REQUEST-FOR-TESTIDS): <…>
+
+## Risks / open items
+
+- <spec risk, ambiguous inheritance from the manual artifact, etc.> — **log any blocker in `issues.md`**, which gates detailing.
+
+## Sign-off
+
+| Date | By | Verdict | Notes |
+| ---- | -- | ---------------- | ----- |
+| | | draft / APPROVED | |
+
+## Next stage
+
+- **Focus for the next stage:** the coverage→task mapping and tier plan above; any lead-time item still open.
+- **Session:** `igs-detail-story` runs in the **same planner session** (carry context) and writes `story.md` + the layer tasks from this plan. Executors (`igs-author-test-scripts`) then run in **fresh sessions per task** (isolation by design).

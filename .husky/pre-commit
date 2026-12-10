@@ -1,0 +1,19 @@
+npx lint-staged
+
+bash audit/scripts/automation-review.sh changed || {
+  echo "❌ Automation review failed — fix the 🔴 MUST-FIX items above before committing."
+  echo "   (Override only with reviewer sign-off: git commit --no-verify)"
+  exit 1
+}
+# The web project (web/) has its own gate, rendered with platform "web"; it reviews web/ files only.
+if [ -f web/audit/scripts/automation-review.sh ]; then
+  (cd web && bash audit/scripts/automation-review.sh changed) || {
+    echo "❌ Web automation review failed — fix the 🔴 MUST-FIX items above before committing."
+    exit 1
+  }
+fi
+# >>> igs-usage snapshot (managed by igs-usage install-hook) >>>
+if [ "$IGS_USAGE_SNAPSHOT" != "off" ]; then
+  npx --no-install igs-usage snapshot --from-branch --import --quiet --stage || true
+fi
+# <<< igs-usage snapshot <<<

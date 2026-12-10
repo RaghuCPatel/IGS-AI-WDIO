@@ -1,0 +1,172 @@
+# <MTC-ID> · Verify that <the user action> <displays / does the expected result> <for which user> on the <page or screen>
+
+<!-- The CANONICAL, editable reference for this test case. Both the Zephyr push and
+Part-2 automation read THIS file — never Zephyr. Any change starts here → PR →
+human-approved → igs-push-to-zephyr syncs it. Lives at <TEST_ARTIFACTS_DIR>/test-cases/<MTC-ID>.md.
+Delete instruction comments before use.
+
+Title: one sentence a tester understands without opening the case, in four parts:
+"Verify that" + the user action + the expected result + for which user + on which screen, e.g.
+"Verify that tapping the Category option displays the list of categories available to the
+standard user on the Home screen". It becomes the Zephyr test case name and the spec title
+`[<MTC-ID>]: <title>`. No test data values in the title. -->
+
+<!-- Writing style for every field a tester reads except the Objective (Preconditions, Steps,
+Acceptance criteria): say WHAT generically, then put the exact value in brackets, e.g. "the
+first test category (Test_Category)", "the standard role (Standard User)". The exact value is
+still there for the tester and for automation; the Test data table and each step's Test Data line
+list all values. The Objective uses a Scenario Outline with an Examples table instead (below). -->
+
+**Status:** draft | in-review | APPROVED | DEPRECATED   ·   **App:** `<App>`   ·   **Author tier:** 2
+**Jira story:** `<JIRA-KEY>`   ·   **Zephyr key:** `<PROJ-T#### — filled after first push; PROJ = the app's Jira project, the prefix of <JIRA-KEY>>`   ·   **Zephyr folder:** `<the test plan header's Zephyr folder, as it is>`
+**Priority:** `P0 | P1 | P2 | P3` (carried verbatim from the test plan's coverage matrix — not re-judged here)
+**Case Type:** `Positive | Negative | Edge | UI Validation | Data driven | Exploratory | Navigation | Permissions / Role-based` (carried verbatim from the test plan's Type column — defined in `templates/test-plan.md.template`; Zephyr's Test Scenario Type)
+**Automation Candidate:** `Yes | No — <one-line reason if No>` (carried from the test plan; `No` means this case stays manual-only, exempt from the 1:1 rule below; a case the automation plan leaves manual because another story's tests cover it reads `No — covered by <MTC-ID>`)
+**Case ID (traceability spine):** `<MTC-ID>` (`<JIRA-KEY>-TC##`) — carried verbatim into the spec title `[<MTC-ID>]: …` and the JSON scenario `id`; the scenario's `zephyrKey` carries the Zephyr key, and the title starts with it as `[T####]` once pushed. **One case = one automated `it()` (if Automation Candidate: Yes).**
+<!-- Only when a LATER story changed this case (its test plan marked a scenario EXTENDS or
+SUPERSEDES this case — igs-plan-manual-tests §4a). One line, the later stories in order,
+each with what it changed; add a Review / approval log row too. The case keeps its MTC-ID, Jira
+story and Zephyr key: it stays this story's case. The impact map links it to each later story,
+so `--affected <later STORY>` lists it and its automated test. Leave the line out otherwise.
+**Changed by:** `<LATER-JIRA-KEY>` (EXTENDS: <what was added>) -->
+<!-- Only in a feature batch imported from test cases (igs-import-test-cases): where the case came
+from. Jira story above is the batch ID `FEAT-<n>`; a case fetched from Zephyr keeps its Zephyr key.
+**Source:** `<PROJ-T#### | file and row | Jira key and section | pasted #n>` -->
+
+## Objective (Gherkin)
+
+<!-- A Scenario Outline. The Scenario Outline line repeats the title. Steps are plain language:
+the user, the screen, the field and the button are written as they are (they are the screen, not
+test data). Only TEST DATA values (an entered input, a value that must exist, an expected text
+or count) are "<placeholder>"s in double quotes, each with its own Examples column. The Then
+line states the expected behaviour in words; the And lines that follow check each data value.
+No brackets here. One Examples row per data set: a case normally has one row; more rows only
+when the test plan makes the case data-driven (it is still one automated test over those rows).
+Example:
+
+Scenario Outline: Verify that the Category picker displays categories available to the standard user on the Home screen
+  Given the standard user is on the Home screen
+  When the user taps the Category picker
+  Then the Category picker should display the categories available to the standard user
+  And the list should include "<category1>"
+  And the list should include "<category2>"
+
+  Examples:
+    | category1     | category2     |
+    | Test_Category | Other_Category |
+-->
+
+```gherkin
+Scenario Outline: <the title, from "Verify that …">
+  Given the <role> user is on the <screen> screen
+  When the user <action on a named field or button>
+  Then <the expected behaviour, in words>
+  And <a check on one test data value, as "<placeholder>">
+
+  Examples:
+    | <placeholder> |
+    | <value>       |
+```
+
+## Preconditions
+
+<!-- Pushed to Zephyr: what a manual tester needs in place before Step 1, in plain tester
+language, generic with values in brackets. No set-up owners, PRE-## ids, env-var keys, MFA or
+other environment/automation detail here: that goes in "Setup notes" below. -->
+
+1. <the user has an account with the role (Role)>
+2. <the data the case needs is available (value)>
+3. <a manual pre-step in another app or module, if any, in one line>
+
+## Setup notes (environment and automation — not pushed to Zephyr)
+
+<!-- For the people who own the environment and for Part-2 automation. One line per
+precondition above, same number: HOW it is set up (already in the environment | created
+earlier in this test | a manual pre-step done before the test) and how to check it is in
+place. Setup in another app or module cites its PRE-## recipe from
+apps/<App>/app-knowledge.md §2. Account env-var keys (never a password), MFA, environment and
+device/app-state facts go here. Do not leave a bare "X exists": an unowned precondition fails on
+execution. -->
+
+1. <set up by: already in the environment | created earlier in this test | manual pre-step — PRE-##; check: <what you see when it is ready>>
+2. <set up by: …; check: …>
+
+## Test data
+
+<!-- Describe data as a manual tester would — NOT in automation terms. Kind:
+- must already exist — set up in the environment before the test runs
+- created during the test — use a fresh, unique value each run so the case is re-runnable
+- expected result — the value you verify (a toast body text, a count, a state)
+- test account — a login; never write a real password in this file. -->
+
+| Value | Kind | Notes (for the tester) |
+| ----- | ---- | ---------------------- |
+| study / site / role | must already exist | set up in the environment beforehand |
+| new entity code / email | created during the test | use a fresh, unique value each run |
+| expected toast / count | expected result | body text only, e.g. "Site created" |
+| login | test account | use the assigned test account; do not record the password |
+
+<!-- Each Kind maps 1:1 to an automation data-layer in Part 2 (must already exist → Reference/
+Environment · created during the test → Generated · expected result → Expected · test account →
+Credential) — but keep THIS table in tester terms; the mapping is Part-2's job, not yours. -->
+
+## Steps (Gherkin, detailed)
+
+<!-- Self-contained envelope every case: Step 1 opens the app as the role (one step) → scenario
+actions → validation. Step 1 follows the app's opening recipe in apps/<App>/app-knowledge.md §2
+(e.g. "Launch <App> and sign in as <role>": launch the app, sign in (or enter the PIN), choose
+study and site). Only a story whose subject IS the login, the landing screen or the app launch
+writes those as separate steps. No Log out step unless the case needs one: logout is what it
+tests, a second user signs in later in the case, or the case signs in again. One step = one business action (the
+grain one automation Business Function performs) — not a per-tap micro-step, not a whole
+workflow. One Expected Result = one assertable literal (becomes one assertion). Canonical
+labels only: Test Data / Expected Result / Evidence (+ optional "Pre-requisite in <Module>").
+Keep in tester language — no automation function names. Action and Expected Result are
+generic with the exact value in brackets ("Select the test record (Test_Record)", "The Category
+list includes the first test category (Test_Category)"); the step's Test Data line lists the
+values it uses. -->
+
+### Step 1 — Launch <App> and sign in as <role>
+- **Action:** <the app's opening recipe (app-knowledge.md §2): launch the app, sign in as the role (or enter the PIN), choose the study / site context>
+- **Test Data:** <test account (login only — no password) · study / site / role — must already exist>
+- **Expected Result:** <the screen the app opens on — exact heading/label visible>
+- **Evidence:** <screenshot to capture>
+
+### Step 2 — <scenario action>
+<!-- Optional when the step needs prior setup:  Pre-requisite in <another module/feature> -->
+- **Action:** <the one business action, generic, with the value in brackets>
+- **Test Data:** <input values for this step>
+- **Expected Result:** <one observable, assertable value, generic with the exact value in brackets — toast body text / count / state; a negative step asserts the exact validation message in brackets>
+- **Evidence:** <screenshot>
+
+<!-- Only when the case needs it (logout is what it tests, or another sign-in follows):
+### Step N — Log out
+- **Action:** <log out>
+- **Test Data:** —
+- **Expected Result:** <login screen shown>
+- **Evidence:** <screenshot>
+-->
+
+<!-- One step = one business action with one assertable Expected Result — this is what lets
+Part-2 map each step to one BF call and each Expected Result to one assertion, 1:1, no redesign
+(for Automation Candidate: Yes cases). Keep the case atomic, deterministic and independent (own
+login/navigation) regardless — good structure makes a manual-only case easier to execute too —
+but a No case is not required to be automatable, only well-formed. -->
+
+## Acceptance criteria (what makes this test PASS)
+
+- <criterion tied to an actual UI value / state>
+
+## Traceability
+
+- **Jira:** `<JIRA-KEY>`
+- **Clarifications:** `CL-##` from this story's `clarifications.md`, if the case relies on one (else —)
+- **Zephyr:** `<key>` (validation record — populated by `igs-push-to-zephyr`)
+- **Automation:** `<STORY-ID>` / spec path (populated when Part-2 automation lands)
+- **Spine:** if Automation Candidate is `Yes`, this case's ID is carried verbatim into the spec title `[<MTC-ID>]: …` and the JSON scenario `id`, and the Zephyr key into that scenario's `zephyrKey` (`null` until the first push) — one case = one automated `it()`. If `No`, the Zephyr key is still populated (manual execution is still tracked), but no spec/scenario ever gets created.
+
+## Review / approval log
+
+| Date | By | Verdict | Notes |
+| ---- | -- | ------- | ----- |
+| | | draft / findings / APPROVED | |

@@ -1,0 +1,434 @@
+[
+  {
+    "fn": "generateAutoMixed",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "Autos"
+  },
+  {
+    "fn": "generateAutoMixed",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "AutosgRqCbHi"
+  },
+  {
+    "fn": "generateAutoMixed",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "AutosgRqCbHi$~@LW#Sgk-*%PnPt_"
+  },
+  {
+    "fn": "generateAutoLetterSpecial",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "Autoq"
+  },
+  {
+    "fn": "generateAutoLetterSpecial",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "AutoqfLoybDh"
+  },
+  {
+    "fn": "generateAutoLetterSpecial",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "AutoqfLoybDh%~$GP$Mfj-_^JlJq-"
+  },
+  {
+    "fn": "generateOnlyAlphanumeric",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "p"
+  },
+  {
+    "fn": "generateOnlyAlphanumeric",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "pfJnxbBh"
+  },
+  {
+    "fn": "generateOnlyAlphanumeric",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "pfJnxbBh290EN1Kfi653IlIq6"
+  },
+  {
+    "fn": "generateOnlySpecial",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "$"
+  },
+  {
+    "fn": "generateOnlySpecial",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "$@*#%!^@"
+  },
+  {
+    "fn": "generateOnlySpecial",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "$@*#%!^@=~=&_=*@@~~=*#*$~"
+  },
+  {
+    "fn": "generateOnlyNumbers",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "2"
+  },
+  {
+    "fn": "generateOnlyNumbers",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "20523041"
+  },
+  {
+    "fn": "generateOnlyNumbers",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "2052304189846850199851529"
+  },
+  {
+    "fn": "generateOnlyLetters",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "n"
+  },
+  {
+    "fn": "generateOnlyLetters",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "neEltbxg"
+  },
+  {
+    "fn": "generateOnlyLetters",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "neEltbxgTZSzHSFehXWUCjCnX"
+  },
+  {
+    "fn": "generateLowercaseAlphanumeric",
+    "args": ["k", 1],
+    "seed": 42,
+    "value": "j"
+  },
+  {
+    "fn": "generateLowercaseAlphanumeric",
+    "args": ["k", 8],
+    "seed": 42,
+    "value": "jduinaqe"
+  },
+  {
+    "fn": "generateLowercaseAlphanumeric",
+    "args": ["k", 25],
+    "seed": 42,
+    "value": "jduinaqe594rx5vdf876tgtj7"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": ["2026-09-24"],
+    "seed": 42,
+    "value": "2026-09-24"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": ["24/09/2026"],
+    "seed": 42,
+    "value": "09 undefined 2026"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": ["09/24/2026"],
+    "seed": 42,
+    "value": "24 Sep 2026"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": ["Sep 24, 2026"],
+    "seed": 42,
+    "value": "Sep 24, 2026"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": ["garbage"],
+    "seed": 42,
+    "value": "garbage"
+  },
+  {
+    "fn": "convertDateFormat",
+    "args": [""],
+    "seed": 42,
+    "value": ""
+  },
+  {
+    "fn": "generateEmail",
+    "args": ["k"],
+    "seed": 42,
+    "value": "jduinaqe@example.com"
+  },
+  {
+    "fn": "generateEmail",
+    "args": ["k", "acme.test", 12],
+    "seed": 42,
+    "value": "jduinaqe594r@acme.test"
+  },
+  {
+    "fn": "generatePhoneNumber",
+    "args": ["k", "us"],
+    "seed": 42,
+    "value": "(401) 270-5772"
+  },
+  {
+    "fn": "generatePhoneNumber",
+    "args": ["k", "international"],
+    "seed": 42,
+    "value": "+1-401-270-5772"
+  },
+  {
+    "fn": "generatePhoneNumber",
+    "args": ["k", "simple"],
+    "seed": 42,
+    "value": "4012705772"
+  },
+  {
+    "fn": "generatePhoneNumber",
+    "args": ["k", "indian"],
+    "seed": 42,
+    "value": "913271106573"
+  },
+  {
+    "fn": "generateId",
+    "args": ["k"],
+    "seed": 42,
+    "value": "JDUINAQE59"
+  },
+  {
+    "fn": "generateId",
+    "args": ["k", 6, "PFX"],
+    "seed": 42,
+    "value": "PFXJDUINA"
+  },
+  {
+    "fn": "generateName",
+    "args": ["k", "first"],
+    "seed": 42,
+    "value": "David"
+  },
+  {
+    "fn": "generateName",
+    "args": ["k", "last"],
+    "seed": 42,
+    "value": "Jones"
+  },
+  {
+    "fn": "generateName",
+    "args": ["k", "full"],
+    "seed": 42,
+    "value": "David Johnson"
+  },
+  {
+    "fn": "generateAddress",
+    "args": ["k"],
+    "seed": 42,
+    "value": "2524 Main St"
+  },
+  {
+    "fn": "generateCity",
+    "args": ["k"],
+    "seed": 42,
+    "value": "Phoenix"
+  },
+  {
+    "fn": "generateZipCode",
+    "args": ["k"],
+    "seed": 42,
+    "value": "32711"
+  },
+  {
+    "fn": "generateCurrencyAmount",
+    "args": ["k"],
+    "seed": 42,
+    "value": "253.09"
+  },
+  {
+    "fn": "generateCurrencyAmount",
+    "args": ["k", 5, 9, 0],
+    "seed": 42,
+    "value": "6"
+  },
+  {
+    "fn": "generatePercentage",
+    "args": ["k"],
+    "seed": 42,
+    "value": "25%"
+  },
+  {
+    "fn": "generateBoolean",
+    "args": ["k", "string"],
+    "seed": 42,
+    "value": "true"
+  },
+  {
+    "fn": "generateBoolean",
+    "args": ["k", "boolean"],
+    "seed": 42,
+    "value": true
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["25Sep2026", "dd MMM yyyy"],
+    "seed": 42,
+    "value": "25‎Sep‎2026"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["25Sep2026", "DDMMMYYYY"],
+    "seed": 42,
+    "value": "25‎Sep‎2026"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["25Sep2026", "x"],
+    "seed": 42,
+    "value": "25‎Sep‎2026"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["01Jan2020", "dd MMM yyyy"],
+    "seed": 42,
+    "value": "01‎Jan‎2020"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["01Jan2020", "DDMMMYYYY"],
+    "seed": 42,
+    "value": "01‎Jan‎2020"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["01Jan2020", "x"],
+    "seed": 42,
+    "value": "01‎Jan‎2020"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["bad", "dd MMM yyyy"],
+    "seed": 42,
+    "value": "ba‎d‎"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["bad", "DDMMMYYYY"],
+    "seed": 42,
+    "value": "ba‎d‎"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["bad", "x"],
+    "seed": 42,
+    "value": "ba‎d‎"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["", "dd MMM yyyy"],
+    "seed": 42,
+    "value": "‎‎"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["", "DDMMMYYYY"],
+    "seed": 42,
+    "value": "‎‎"
+  },
+  {
+    "fn": "getDateInSpecifiedFormat",
+    "args": ["", "x"],
+    "seed": 42,
+    "value": "‎‎"
+  },
+  {
+    "fn": "convertSlashDateToDisplayFormat",
+    "args": ["24/09/2026"],
+    "seed": 42,
+    "value": "24 Sep 2026"
+  },
+  {
+    "fn": "convertSlashDateToDisplayFormat",
+    "args": ["1/2/2026"],
+    "seed": 42,
+    "value": "1 Feb 2026"
+  },
+  {
+    "fn": "convertSlashDateToDisplayFormat",
+    "args": ["bad"],
+    "seed": 42,
+    "value": "bad undefined undefined"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["06:00 PM"],
+    "seed": 42,
+    "value": "18:00:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["06:00:00 am"],
+    "seed": 42,
+    "value": "06:00:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["18:00"],
+    "seed": 42,
+    "value": "18:00:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["18:00:00"],
+    "seed": 42,
+    "value": "18:00:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["12:00 AM"],
+    "seed": 42,
+    "value": "00:00:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["12:30 PM"],
+    "seed": 42,
+    "value": "12:30:00"
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["25:00"],
+    "seed": 42,
+    "error": "[TIME] Hour must be between 0 and 23 for 24-hour format: \"25:00\""
+  },
+  {
+    "fn": "convertTo24HourFormat",
+    "args": ["bad"],
+    "seed": 42,
+    "error": "[TIME] Unsupported time format: \"bad\". Expected formats: HH:mm, HH:mm:ss, HH:mm AM/PM, or HH:mm:ss AM/PM."
+  },
+  {
+    "fn": "formatDateDDMMYYYY",
+    "args": [1, 1, 2026],
+    "seed": 42,
+    "value": "01-01-2026"
+  },
+  {
+    "fn": "formatDateDDMMYYYY",
+    "args": [31, 12, 1999],
+    "seed": 42,
+    "value": "31-12-1999"
+  },
+  {
+    "fn": "formatDateDDMMYYYY",
+    "args": [0, 13, 2026],
+    "seed": 42,
+    "error": "[DATE] Day must be between 1 and 31, got: 0"
+  }
+]

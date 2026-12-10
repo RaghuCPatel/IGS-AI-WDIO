@@ -1,0 +1,65 @@
+# <TASK-ID> HANDOFF · from: <your model> · strikes: 2 · <date>
+
+> Written by the **executor** after two honest failed attempts. Commit this + the
+> attempt patch + your metrics row, update the PR, and **stop**. Do not commit product code.
+> Filename: `<TASK-ID>-HANDOFF.md`, beside the task file in the story's `tasks/` folder. Patch: `<TASK-ID>-attempt.patch`, same folder.
+
+**Failure class:** `CAPABILITY` | `SPEC-DEFECT` | `ENVIRONMENT`
+
+<!--
+CAPABILITY  — spec is fine, you could not do it        → re-run one tier UP, spec unchanged
+SPEC-DEFECT — spec is wrong/impossible (asserting on   → planner repairs story.md / the task
+              Reference data, a changed toast string,
+              a paraphrased identifier, unreachable code)
+ENVIRONMENT — live app down, SSO/MFA, network, stale  → human fixes it, NO strikes burned
+              session, sandbox cannot reach the app
+
+Your class is a CLAIM. The planner will confirm or re-classify it. State the
+evidence for your choice, not just the label. NOTE: "the test fails when I run
+WebdriverIO" in a sandbox that cannot reach the live app is ENVIRONMENT, not CAPABILITY.
+-->
+
+**Attempt 1**
+- What I did: <action>
+- Exact command: `<command>`
+- Verbatim error (trimmed):
+  ```
+  <error>
+  ```
+
+**Attempt 2**
+- What I changed: <action>
+- Exact command: `<command>`
+- Result:
+  ```
+  <error>
+  ```
+
+**Diagnosis hypothesis** (one paragraph — best guess at root cause)
+
+**Grounding:** verified / partly verified / unverified — <what you actually checked in code or live UI>
+
+<!-- An unverified diagnosis that reads as confident is the most expensive thing
+here. A single disproof — an existing file already doing the "impossible" thing —
+kills a wrong theory outright. -->
+
+**Do-not-retry** (approaches proven dead)
+
+- <approach> — <why it cannot work>
+
+**Spec ambiguities noticed** (anything that forced a guess, even if not the cause)
+
+- <ambiguity>
+
+**Workspace state:** clean — full diff preserved in `<TASK-ID>-attempt.patch` (not applied)
+
+---
+
+## Resolution (filled when resolved — keep this file)
+
+**RESOLVED by `<TASK-ID>` commit `<sha>` · <date>.** <Actual root cause, whether the
+original class and diagnosis were correct, what changed.>
+
+<!-- Handoff files STAY in the story folder after resolution. igs-close-story scans them:
+two handoffs sharing a pattern become a template lesson. Recording that a diagnosis
+was WRONG is higher-value than recording that it was right. -->

@@ -1,0 +1,44 @@
+{
+  "$schema": "../framework.config.schema.json",
+  "repoName": "Example Mobile",
+  "productName": "ExampleProduct",
+  "runner": "webdriverio",
+  "masterPrompt": "WebdriverIO_Automation_Master_Prompt.md",
+  "utilitiesDir": "utilities",
+  "specDir": "test/specs",
+  "specPathPattern": "apps/<App>/test/specs/<feature>/",
+  "commands": {
+    "liveRunApp": "npx wdio run ./config/wdio.conf.ts --spec \"apps/<App>/test/specs/**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
+    "liveRunFeature": "npx wdio run ./config/wdio.conf.ts --spec \"<specPath>**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
+    "liveRunTest": "TC_GREP=\"[<TEST-ID>]\" npx wdio run ./config/wdio.conf.ts --spec <spec-file>",
+    "fetchJiraStory": "npx igs-fetch-jira-story"
+  },
+  "extraTags": ["@smoke", "@P0", "@P1", "@P2"],
+  "testDataStrategyDoc": "audit/test-data-strategy.md",
+  "handoffTemplate": "templates/HANDOFF.md.template",
+  "defaultBranch": "master",
+  "exampleBf": {
+    "name": "executeFieldAppSubmitForm",
+    "file": "fieldAppSubmitForm.ts"
+  },
+  "exampleCommit": "feat(FieldApp-S01): TASK-BF add submit-form flow",
+  "apps": [
+    {
+      "name": "FieldApp",
+      "tag": "@FieldApp"
+    },
+    {
+      "name": "SiteApp"
+    }
+  ],
+  "appPathOverrides": {
+    "SiteApp": {
+      "spec": "apps/SiteApp/test/specs/e2e/<feature>/",
+      "data": "apps/SiteApp/data/e2e/<feature>/"
+    }
+  },
+  "audit": {
+    "rationaleDir": "rationale/",
+    "rationaleNote": " (kept from the framework review)"
+  }
+}

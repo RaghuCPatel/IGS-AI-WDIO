@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Business Function Manifest",
+  "type": "object",
+  "required": ["app", "version", "businessFunctions"],
+  "properties": {
+    "app": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "businessFunctions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "path", "export", "inputType", "outputType", "dependsOn"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "export": {
+            "type": "string"
+          },
+          "inputType": {
+            "type": "string"
+          },
+          "outputType": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

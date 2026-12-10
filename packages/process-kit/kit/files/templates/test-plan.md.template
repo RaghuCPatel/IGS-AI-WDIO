@@ -1,0 +1,101 @@
+# <STORY-ID> · Test Plan — <Story title>
+
+<!-- The coverage/scenario plan (WHAT to test) for this Jira story. Feeds
+igs-author-manual-tests. Plans tests, NOT automation — the automation plan is generated
+later in Part 2, after the manual journey is done. Delete comments before use.
+RE-RUN SAFETY: if this file already exists, UPDATE affected coverage rows in place — do not
+recreate it from this blank template (that discards the matrix, sign-off, and issue-ID links). -->
+
+**Status:** draft | in-review | APPROVED   ·   **App:** `<App>`   ·   **Planner tier:** 2
+**Jira story:** `<JIRA-KEY>`   ·   **Zephyr folder:** `<Parent/Child — asked per story; an existing Zephyr folder>`
+<!-- A feature batch imported from test cases (igs-import-test-cases, no Jira story): the title is
+"FEAT-<n> · Test Plan — <feature> (imported)", Jira story is `FEAT-<n>`, and one more line names
+the sources. Leave it out for a story.
+**Source:** imported — <Zephyr keys / Jira key / file names> -->
+
+## Scope
+
+- **In scope:** <what this story's tests cover>
+- **Out of scope (non-goals):** <explicitly not testing — where it lives instead>
+
+## Coverage matrix
+
+<!-- DECOMPOSE, don't map 1:1. Each testable AC yields MULTIPLE scenarios — positive plus the
+applicable negative and edge/boundary cases — not one scenario per AC. A pure 1:1 AC→scenario
+mapping is a coverage gap unless the AC genuinely admits nothing else (say so in Open items).
+Source ∈ {AC, REQ, UI-DERIVED, CLARIFICATION, EXPLORATORY} — AC/REQ trace to the story; UI-DERIVED
+comes from a Figma/screenshot the AC didn't state (never a confirmed requirement on its own);
+CLARIFICATION needs a product answer; EXPLORATORY is a risk-based addition. A scenario with no
+traceable source is a signal to look harder, not invent one. In an imported batch
+(igs-import-test-cases) a row's Source is IMPORTED and its Requirement / AC is `SRC <source
+reference>` (e.g. SRC PROJ-T123): one row per imported case, no decomposition added.
+Type ∈ {Positive, Negative, Edge, UI Validation, Data driven, Exploratory, Navigation,
+Permissions / Role-based} — spelled exactly as Zephyr's Test Scenario Type options, because
+igs-push-to-zephyr sends it as it is. Pick the one that says what the scenario mainly checks:
+  Positive                  valid input, the expected path; the feature should work.
+  Negative                  invalid or wrong input; the system refuses it with the right message and
+                            saves nothing.
+  Edge                      unusual but legal situations at the corners of a rule (a limit day, an
+                            odd order of steps).
+  UI Validation             what the screen shows and how it reacts: labels, columns,
+                            enabled/disabled, colours, tooltips, field messages.
+  Navigation                moving between pages, tabs and apps, and where the user lands.
+  Data driven               the same steps run with several data sets (an Examples table); still
+                            one automated test.
+  Permissions / Role-based  what a role can or cannot see or do.
+  Exploratory               a risk-based check the story does not ask for (usually Source
+                            EXPLORATORY); often Automation Candidate No.
+Priority ∈
+{P0, P1, P2, P3} — P0 = release blocker, reserve it; P0/P1 form the core regression suite.
+Data kind ∈ {must already exist, created during test, expected result} — tester terms, not
+automation. Automation Candidate ∈ {Yes (default), No + one-line reason} — No only for a
+subjective visual/design judgment call, an unconfirmed UI-DERIVED scenario, a one-off exploratory
+check, or something inherently non-deterministic. A No scenario is exempt from the 1:1 rule below
+and stays manual-only — its absence from the automated suite is not a coverage gap.
+Each Yes scenario must be automation-compatible: atomic, deterministic, independent, with one
+observable expected result, and maps 1:1 to exactly one automated [[testFn]] later.
+Existing coverage (igs-plan-manual-tests §4a) ∈ {NEW, DUPLICATE of <MTC-ID>, EXTENDS <MTC-ID>: <what>,
+SUPERSEDES <MTC-ID>: <what>, REGRESSION <MTC-ID>} — checked against the cases of earlier stories with
+`npx igs-impact-map --app . --overlap <this file>`. DUPLICATE and REGRESSION rows get no new case
+(Manual TC = the existing MTC-ID); EXTENDS and SUPERSEDES edit the existing case, never add a second one.
+Manual TC id is filled when igs-author-manual-tests writes the case; igs-push-to-zephyr then appends the
+Zephyr key to the same cell as `<MTC-ID> / <zephyrKey>`.
+Preconditions: say how each is set up; setup in another app or module (e.g. an admin app) cites
+its PRE-## recipe from apps/<App>/app-knowledge.md §2. A CLARIFICATION row cites its CL-## from
+clarifications.md, and stays Automation Candidate: No until that entry is confirmed. -->
+
+| # | Requirement / AC | Scenario (intent) | Source | Type | Priority | Automation Candidate | Preconditions | Data needs (kind) | Existing coverage | Manual TC |
+| - | ---------------- | ----------------- | ------ | ---- | -------- | --------------------- | -------------- | ----------------- | ----------------- | --------- |
+| 1 | | | AC | Positive | P1 | Yes | | | NEW | `<MTC-ID>` |
+| 2 | | | AC | Negative | P2 | Yes | | | EXTENDS `<MTC-ID>`: <what> | `<MTC-ID>` |
+| 3 | | | AC | Edge | P2 | Yes | | | NEW | |
+
+## Clarifications and preconditions used
+
+<!-- From this story's clarifications.md (written by igs-plan-manual-tests from the story's
+story-notes.md). List each CL-## the plan relies on and its status, and each
+precondition set up outside this app. Write "none" when the story has no notes. -->
+
+- `CL-##` — <topic> — confirmed / observed / question
+- `PRE-##` — <setup> — set up in <app › module>
+
+## Open items → tracked in issues.md (the closure gate)
+
+<!-- Log every 5 C's gate finding, ambiguous/untestable AC and coverage/decomposition gap as a
+row in this story's `issues.md`. That tracker is the GATE: authoring cannot start over an `open`
+blocking issue. List the issue IDs here for quick reference; the tracker holds the detail + status. -->
+
+- `I#` — <one-line summary; full row + status live in issues.md>
+
+## Sign-off
+
+| Date | By | Verdict | Notes |
+| ---- | -- | ------- | ----- |
+| | | draft / findings / APPROVED | |
+
+## Next stage
+
+- **Focus for the next stage:** the coverage matrix above; every `open` issue in `issues.md` must be
+  fixed / resolved / deferred / deviation before authoring starts.
+- **Session:** `igs-author-manual-tests` runs **fresh** (drafts from this plan), then `igs-review-manual-tests`
+  runs in **another fresh session** (independent — never the author's).

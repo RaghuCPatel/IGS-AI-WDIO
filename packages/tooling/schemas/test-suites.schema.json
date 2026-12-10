@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://igs/web-tooling/test-suites.schema.json",
+  "title": "Test-suite list (igs-test-suites)",
+  "description": "Which tests run in which suite. Suites nest in list order: a test in the first suite also runs in every later one. Written by `igs-test-suites sync`; change only `suite` (here or through export / import).",
+  "type": "object",
+  "required": ["suites", "tests"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "suites": {
+      "description": "Suite names, innermost first (e.g. Smoke, Sanity, Regression). \"None\" is reserved.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "not": { "enum": ["None"] } }
+    },
+    "defaultSuite": {
+      "description": "The suite a new test gets from sync (default: the last suite).",
+      "type": "string"
+    },
+    "tests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "suite"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "The test's Zephyr test-case key (PROJECT-T1234); its title holds [T1234] before the MTC-ID.",
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*-T\\d+$"
+          },
+          "caseId": {
+            "description": "The test's MTC-ID ([STORY-TCnn] in its title), from the code (sync).",
+            "type": "string"
+          },
+          "suite": {
+            "description": "One of `suites`, or \"None\" for no suite.",
+            "type": "string"
+          },
+          "app": { "description": "From the code (sync).", "type": "string" },
+          "description": { "description": "From the test title (sync).", "type": "string" },
+          "spec": { "description": "From the code (sync).", "type": "string" },
+          "priority": { "description": "The test's @P<n> tag (sync).", "type": "string" }
+        }
+      }
+    }
+  }
+}

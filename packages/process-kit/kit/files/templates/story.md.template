@@ -1,0 +1,108 @@
+# <STORY-ID> · <Story title>
+
+**Status:** planning | in-flight | CLOSED   ·   **App:** `<App>`   ·   **Planner tier:** 2   ·   **Started:** <date>
+
+> Contracts live HERE, once. Task files point at these sections and never restate them.
+> Source: Jira story mirror `<TEST_ARTIFACTS_DIR>/<JIRA-KEY>.md` / Zephyr `<KEY>` — or, for an imported feature batch (`FEAT-<n>`, no Jira story), its approved cases and their `source/` files. Delete instruction comments before use.
+> RE-RUN SAFETY: if this file already exists, UPDATE in place — never recreate from this blank
+> template; preserve task check-off state and existing rows, edit only what the change touches.
+
+## Context
+
+What this story delivers and why. Link the user story / requirement / Zephyr key.
+
+> Traceability spine: each `TASK-SPEC` `[[testFn]]` maps **1:1 to one manual TC**; its title `[<MTC-ID>]: …` and JSON scenario `id` carry the **MTC-ID** verbatim, and the scenario's `zephyrKey` the artifact's Zephyr key (`null` until pushed). A case with a key puts it first in the title, without its project prefix: `[T####] [<MTC-ID>]: …`.
+
+## Scope boundary — explicit non-goals
+
+<!-- The single most valuable section: it prevents scope creep. -->
+
+- NOT doing: <thing> — <where it lives / why out of scope>
+- NOT doing: <thing>
+
+## Reuse / GAP analysis
+
+<!-- Check apps/<App>/manifest.yaml FIRST, then scan businessFunction/ if the
+manifest looks incomplete (<80% coverage). Map every step to an existing BF or a GAP. -->
+
+| Step | Covered by (existing BF) | Source | REUSE / GAP |
+| ---- | ------------------------ | ------ | ----------- |
+| Login | `executeLoginFlow` | manifest | REUSE |
+| <step> | — | — | GAP → `TASK-BF` |
+
+## Contract — Business Function signatures (pinned)
+
+<!-- MANDATORY where TASK-SPEC calls a TASK-BF function. Exact Input/Output `type`
+(NOT interface), parameter order, defaults. Both task specs point HERE.
+Incident: two tasks each chose a plausible argument order for the same function;
+both individually correct, the call site broken — unit tests cannot see it.
+ONE BF PER FILE: repeat this block per function, each with its own path. -->
+
+```typescript
+// apps/<App>/businessFunction/<domain>BusinessFunction/<app><Feature>.ts
+export type <Name>Input = { … };
+export type <Name>Output = { alertMessage: string; /* actual UI values — never success: boolean */ message: string };
+export async function execute<App><Feature>(input: <Name>Input): Promise<<Name>Output>
+// No `page` parameter: WDIO's `browser`/`$`/`$$` are globals (master prompt §7.2).
+```
+
+## Contract — data (Test_Data_Strategy layers)
+
+| Value | Layer | How it's supplied |
+| ----- | ----- | ----------------- |
+| study / site / role / env | Reference / Environment | `getProfile("<profile>")` / `@token` — never a literal |
+| new entity code / email | Generated | `{{RANDOM}}` via `resolveRandomPlaceholders()` |
+| expected toast / count | Expected | inline in the scenario JSON (body text only) |
+| credentials | — | `getUserCredential("<key>")` (env-var key, never a value) |
+
+## Contract — selectors (Element Inventory)
+
+<!-- The stable testids/roles each Page Object must use. TASK-SPEC/TASK-PO select
+against this list and never edit app code to make a selector work. If a stable
+locator does not exist → REQUEST-FOR-TESTIDS and STOP.
+DISCOVERY FIRST: every entry is either reused from an existing PO (cite it) or
+captured live in the planner session — if even one is missing, run discovery.
+No PENDING entries. Unreachable element → explicit gap + issues.md ID. -->
+
+[[#mobile]]- `<Page>.<key>` — `android: <selector>` · `ios: <selector>` — <what it identifies> (`// EI#` tag optional)[[/mobile]][[#web]]- `<Page>.<key>` — `<selector>` — <what it identifies> (`// EI#` tag optional)[[/web]]
+
+## Task list
+
+| ID | Title | Layer | Tier | Depends | Review | Done |
+| -- | ----- | ----- | ---- | ------- | ------ | ---- |
+| `TASK-PO` | | Page Object | 3 | — | — | [ ] |
+| `TASK-BF` | | Business Function + manifest entry | 3 | TASK-PO | — | [ ] |
+| `TASK-DATA` | | JSON data | 3 | — | — | [ ] |
+| `TASK-SPEC` | | Test spec | 3 | TASK-BF, TASK-DATA | — | [ ] |
+
+<!-- Task files live in this story's tasks/ folder (tasks/<ID>.md); manual cases in test-cases/.
+LEDGER RULE: anyone who creates a follow-up task file MUST add its row here in
+the same commit. A task file with no row is invisible to the next executor's
+precondition check. Bump a row to Tier 2 + Review if it touches shared code or
+credentials; Tier 1 + Review if it touches a tech-stack.md §3 trust boundary. -->
+
+## Gates (operator / CI — NOT executor acceptance)
+
+- **Live E2E gate:** `[[commands.liveRunFeature]]`[[specPathNote]] against a reachable environment. A live-app/auth/network failure is class **ENVIRONMENT → human, no strike**.
+- **Regression paths for shared code:** <the specs of every other user of a shared Page Object, Business Function or helper this story changes, from `--affected`, run in this gate; per-task live regressions for them may be batched here; or "none">.
+- **Annotations:** the live gate's result is read from a source that shows test annotations (the Allure results, `allure-results/*-result.json` labels, or the `igs-analyze-test-run` digest; the `spec` reporter output does not print them), so known-defect and pending-development labels can be verified.
+- **On request only:** <tests with a side effect — they lock an account, send a real message, … — by tag or MTC-ID, with the side effect; or "none">. The live gate runs without them (write the excluding command here); each run of one needs the operator's yes.
+- **Structural gate:** `bash audit/scripts/automation-review.sh changed` → `REVIEW_RESULT: PASS`.
+
+## Done means
+
+<!-- Observable and testable. Each clause is walked and marked at close. -->
+
+1. <observable end state — e.g. "site created; success toast asserted on actual UI text">
+2. <observable end state>
+
+## Planner log
+
+| Date | Turn | What changed | `rewritten_because` | Diagnosis verified? | Gates (`green @ <commit>` / `red @ <commit>`) |
+| ---- | ---- | ------------ | ------------------- | ------------------- | --------------------------------------------- |
+| | | | | | |
+
+## CLOSED <date>
+
+<!-- Filled by igs-close-story: gate results, metrics roll-up, agent token cost (or "not measured"),
+handoff count + lessons, deviations, what this story unblocked. -->

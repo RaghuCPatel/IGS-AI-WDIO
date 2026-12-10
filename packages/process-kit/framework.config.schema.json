@@ -1,0 +1,155 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "igs-test-automation-mobile per-repo framework config",
+  "description": "Every repo-specific value the process kit (skills, templates, rules) needs. sync-kit renders the kit's [[placeholders]] from this file; nothing repo-specific is hard-coded in the kit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repoName",
+    "productName",
+    "runner",
+    "masterPrompt",
+    "utilitiesDir",
+    "specDir",
+    "specPathPattern",
+    "commands",
+    "testDataStrategyDoc",
+    "handoffTemplate",
+    "defaultBranch",
+    "exampleBf",
+    "exampleCommit",
+    "apps"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "repoName": { "type": "string", "description": "Human name used in rendered docs." },
+    "productName": {
+      "type": "string",
+      "description": "Product the repo tests, used in document titles, e.g. \"IGS\"."
+    },
+    "runner": { "enum": ["webdriverio"] },
+    "platform": {
+      "enum": ["mobile", "web"],
+      "description": "What the tests drive: \"mobile\" (default) — a native app through Appium; \"web\" — a web app in a desktop browser. Both use WebdriverIO; the kit renders the matching master prompt, audit gate and skill text."
+    },
+    "masterPrompt": {
+      "type": "string",
+      "description": "File name of the product-standard doc the skills cite, e.g. WebdriverIO_Automation_Master_Prompt.md. Kit-owned since kit 0.16.0 (mobile decision E2): sync-kit renders the shared standard to this path; each app’s own notes are in apps/<App>/app-knowledge.md §5."
+    },
+    "utilitiesDir": {
+      "type": "string",
+      "description": "Shared-utilities folder, exact casing (utilities vs Utilities)."
+    },
+    "specDir": {
+      "type": "string",
+      "description": "Spec folder inside apps/<App>/, e.g. tests or test/specs."
+    },
+    "specPathPattern": {
+      "type": "string",
+      "description": "Default spec path for a feature; tokens <App>, <feature>.",
+      "pattern": "<App>.*<feature>"
+    },
+    "appPathOverrides": {
+      "type": "object",
+      "description": "Per-app spec/data paths when an app deviates from the default layout (e.g. an E2E subfolder). Tokens <feature>.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["spec", "data"],
+        "properties": {
+          "spec": { "type": "string", "pattern": "<feature>" },
+          "data": { "type": "string", "pattern": "<feature>" }
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["liveRunApp", "liveRunFeature", "liveRunTest"],
+      "description": "Operator/CI live-gate commands. Each must actually run in this repo.",
+      "properties": {
+        "liveRunApp": {
+          "type": "string",
+          "description": "Whole app; token <App>."
+        },
+        "liveRunFeature": {
+          "type": "string",
+          "description": "One feature; tokens <App>, <specPath> (rendered from specPathPattern; per-app deviations are listed from appPathOverrides).",
+          "pattern": "<specPath>"
+        },
+        "liveRunTest": {
+          "type": "string",
+          "description": "One test by id; tokens <App>, <TEST-ID> (and <spec-file> where the runner needs it). WebdriverIO: pass the ID through TC_GREP in its title brackets (literal there, and splitting across devices is kept), e.g. TC_GREP=\"[<TEST-ID>]\" npx wdio run ./config/wdio.conf.ts --spec <spec-file>; several IDs as [A]|[B], never [A|B] (that also matches [A0]). The bare ID also matches a longer one ([PROJ-12-TC010]). POSIX syntax; in PowerShell: $env:TC_GREP=\"[<TEST-ID>]\"; npx wdio run .... sync-kit warns on --mochaOpts.grep with <TEST-ID>, which mocha reads as a regex."
+        },
+        "fetchJiraStory": {
+          "type": "string",
+          "description": "Command that fetches a Jira story mirror; the skills append <JIRA-KEY> --app <App>. Default: npx tsx <utilitiesDir>/tools/fetch-jira-story.ts."
+        }
+      }
+    },
+    "extraTags": {
+      "type": "array",
+      "description": "Canonical tags besides the app tags (type and priority tags, e.g. @smoke, @P0). With apps[].tag, the audit gate's C9.2 flags any case-variant of them.",
+      "items": { "type": "string", "pattern": "^@[A-Za-z0-9_]+$" }
+    },
+    "zephyrReference": {
+      "type": "string",
+      "description": "Repo doc for creating/updating Zephyr test cases (script pattern, custom fields, TLS, and any missing client capability). Default: prompts/zephyr-create-testcase.prompt.md."
+    },
+    "testDataStrategyDoc": {
+      "type": "string",
+      "description": "Repo-relative path of the test-data strategy doc, e.g. audit/test-data-strategy.md. Kit-owned since kit 0.16.0 (mobile decision E2): sync-kit renders the shared standard to this path."
+    },
+    "handoffTemplate": {
+      "type": "string",
+      "description": "Two-strike handoff template path (casing differs between repos)."
+    },
+    "defaultBranch": { "type": "string" },
+    "exampleBf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "file"],
+      "description": "A real (or, for a repo with no BFs yet, representative) Business Function used in the kit's naming examples.",
+      "properties": {
+        "name": { "type": "string", "pattern": "^execute[A-Z]" },
+        "file": { "type": "string", "pattern": "\\.ts$" }
+      }
+    },
+    "exampleCommit": {
+      "type": "string",
+      "description": "Example per-task commit message shown in AGENTS.md, e.g. feat(<App>-S01): TASK-BF add <feature> flow."
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Audit rationale settings. All optional; defaults shown.",
+      "properties": {
+        "rationaleDir": {
+          "type": "string",
+          "description": "Link prefix from audit/ to the rationale docs (ArchitecturalAudit, GapAnalysis, ...). Default \"\" (same folder)."
+        },
+        "rationaleNote": {
+          "type": "string",
+          "description": "Text appended after the rationale heading. Default \"\"."
+        }
+      }
+    },
+    "apps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "description": "Folder name under apps/." },
+          "tag": {
+            "type": "string",
+            "pattern": "^@",
+            "description": "Canonical tag casing; omit when not yet agreed."
+          }
+        }
+      }
+    }
+  }
+}

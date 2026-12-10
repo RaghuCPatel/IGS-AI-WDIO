@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation Impact Map</title>
+<style>
+  :root {
+    --bg: #f6f6f3; --panel: #ffffff; --ink: #1b1b19; --muted: #6a6a64; --line: #dedcd5; --soft: #f0efea;
+    --accent: #2f6fdb; --accent-soft: #e7eefc; --bad: #b42318; --bad-soft: #fde9e7; --warn: #a15c00; --warn-soft: #fdf1e1;
+    --ok: #0e7a50; --ok-soft: #e3f4ec;
+    --k-wc: #6941c6; --k-mod: #8a6d00; --k-loc: #b54708; --k-po: #7a5af8; --k-bf: #0e9384; --k-test: #2f6fdb;
+    --k-tc: #c4320a; --k-story: #475467; --k-know: #9e165f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #131312; --panel: #1d1d1b; --ink: #ecebe5; --muted: #9b9a93; --line: #33322e; --soft: #262624;
+      --accent: #7aa7ff; --accent-soft: #1e2a42; --bad: #ff8b7b; --bad-soft: #3a1714; --warn: #f0a640; --warn-soft: #3a2a12;
+      --ok: #4fd1a1; --ok-soft: #12332a;
+      --k-wc: #b692f6; --k-mod: #e5c44a; --k-loc: #fdb022; --k-po: #a48afb; --k-bf: #3cc4b3; --k-test: #7aa7ff;
+      --k-tc: #f97a54; --k-story: #98a2b3; --k-know: #f670c7;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131312; --panel: #1d1d1b; --ink: #ecebe5; --muted: #9b9a93; --line: #33322e; --soft: #262624;
+    --accent: #7aa7ff; --accent-soft: #1e2a42; --bad: #ff8b7b; --bad-soft: #3a1714; --warn: #f0a640; --warn-soft: #3a2a12;
+    --ok: #4fd1a1; --ok-soft: #12332a;
+    --k-wc: #b692f6; --k-mod: #e5c44a; --k-loc: #fdb022; --k-po: #a48afb; --k-bf: #3cc4b3; --k-test: #7aa7ff;
+    --k-tc: #f97a54; --k-story: #98a2b3; --k-know: #f670c7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  code, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 18px 0 0; }
+  h1 { font-size: 20px; margin: 0; }
+  .meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  nav { display: flex; gap: 4px; margin-top: 14px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  nav button { font: inherit; background: none; border: 0; padding: 8px 14px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; }
+  nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  section[role="tabpanel"] { padding: 16px 0 40px; }
+  section[hidden] { display: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tile .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .l { font-size: 12px; color: var(--muted); }
+  .tile.bad .v { color: var(--bad); } .tile.warn .v { color: var(--warn); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0 8px; }
+  input[type=search] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); width: 340px; max-width: 100%; }
+  select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
+  .k { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
+  th[data-sort]::after { content: " ↕"; opacity: .4; }
+  td.n, th.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: var(--soft); }
+  .tw { overflow-x: auto; }
+  .pill { display: inline-block; font-size: 11px; border-radius: 999px; padding: 0 8px; line-height: 18px; white-space: nowrap; }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); } .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.mute { background: var(--soft); color: var(--muted); }
+  .kind { display: inline-block; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; border-radius: 4px; padding: 0 5px; color: #fff; white-space: nowrap; }
+  .more { font: inherit; font-size: 12.5px; background: none; border: 1px dashed var(--line); border-radius: 6px; color: var(--accent); padding: 4px 10px; cursor: pointer; margin-top: 6px; }
+  /* impact */
+  .search { position: relative; }
+  .sugg { position: absolute; z-index: 5; top: 100%; left: 0; width: min(560px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-top: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); max-height: 380px; overflow: auto; }
+  .sugg div { padding: 6px 10px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .sugg div[aria-selected="true"], .sugg div:hover { background: var(--accent-soft); }
+  .sugg .s { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .crumbs a { color: var(--accent); cursor: pointer; text-decoration: none; }
+  .focus { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin-top: 12px; }
+  .focus .t { font-size: 16px; font-weight: 600; font-family: ui-monospace, Consolas, monospace; word-break: break-word; }
+  .grid4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .grid4 { grid-template-columns: 1fr; } }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; min-width: 0; }
+  .box h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .box .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .box details { margin-top: 4px; } .box summary { cursor: pointer; }
+  .box ul { margin: 4px 0 0; padding-left: 18px; } .box li { margin: 1px 0; word-break: break-word; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; cursor: pointer; background: var(--panel); color: var(--ink); }
+  .chip:hover { border-color: var(--accent); }
+  .chip.u { border-color: var(--ok); color: var(--ok); }
+  .chain { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start; margin-top: 12px; }
+  @media (max-width: 860px) { .chain { grid-template-columns: 1fr; } .chain .mid { display: none; } }
+  .chain .mid { align-self: center; color: var(--muted); font-size: 20px; }
+  .grp { margin-bottom: 8px; } .grp .h { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
+  .cmd { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; }
+  .cmd code { flex: 1; background: var(--soft); border-radius: 6px; padding: 6px 8px; word-break: break-all; max-height: 90px; overflow: auto; }
+  .cmd button, .btn { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  .conf { color: var(--bad); }
+  .empty { color: var(--muted); padding: 24px 0; }
+  /* story map board */
+  .smbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .smbar select { max-width: 100%; min-width: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend svg { width: 28px; height: 8px; }
+  .scroller { overflow-x: auto; padding: 12px 0 8px; margin-top: 8px; }
+  .board { position: relative; display: grid; grid-template-columns: repeat(9, minmax(170px, 1fr)); gap: 36px; min-width: 1820px; }
+  svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .bcol h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 2px; display: flex; gap: 6px; align-items: center; }
+  .bcol h4 i { width: 8px; height: 8px; border-radius: 2px; }
+  .bcol .src { font-size: 10.5px; color: var(--muted); margin-bottom: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-left-width: 3px; border-radius: 6px; padding: 6px 8px; margin-bottom: 7px;
+          cursor: pointer; transition: opacity .15s, background .15s, border-color .15s; }
+  .card .l { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-word; }
+  .card .s { font-size: 11px; color: var(--muted); margin-top: 1px; word-break: break-word; }
+  .card .w2 { font-size: 10.5px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
+  .card .pill { margin-top: 4px; }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .board.dim .card { opacity: .25; }
+  .board.dim .card.on { opacity: 1; background: var(--accent-soft); border-color: var(--accent); }
+  .board.dim .card.self { box-shadow: 0 0 0 2px var(--accent); }
+  path.w { fill: none; stroke: var(--line); stroke-width: 1.3; transition: opacity .15s, stroke .15s; }
+  path.w.link { stroke-dasharray: 10 3 2 3; } path.w.source { stroke-dasharray: 6 3; } path.w.id { stroke-dasharray: 1.5 3.5; }
+  path.w.know { stroke: var(--k-know); stroke-dasharray: 4 2; opacity: .5; }
+  .board.dim path.w { opacity: .08; }
+  .board.dim path.w.on { opacity: 1; stroke: var(--accent); stroke-width: 2; }
+  .smside { margin-top: 10px; }
+  footer { font-size: 12px; color: var(--muted); padding: 0 0 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Automation Impact Map</h1>
+  <div class="meta" id="meta"></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-tab="storymap" aria-selected="false">Story map</button>
+    <button role="tab" data-tab="impact" aria-selected="false">Impact</button>
+    <button role="tab" data-tab="reuse" aria-selected="false">Reusable code</button>
+    <button role="tab" data-tab="knowledge" aria-selected="false">Setup &amp; knowledge</button>
+  </nav>
+</header>
+
+<section role="tabpanel" id="tab-overview">
+  <div class="tiles" id="tiles"></div>
+  <div class="bar"><input type="search" id="st-q" placeholder="Filter stories by ID or title…" aria-label="Filter stories">
+    <select id="st-f" aria-label="Show"><option value="">All stories</option><option value="conf">With knowledge conflicts</option>
+      <option value="nr">With not-ready tests</option><option value="oq">With open questions</option><option value="na">Not automated yet</option></select>
+    <span class="k" id="st-n"></span></div>
+  <div class="tw"><table id="st"><thead><tr>
+    <th data-sort="label">Story</th><th data-sort="title">Title</th><th data-sort="tests" class="n">Tests</th><th data-sort="manual" class="n">Manual only</th>
+    <th data-sort="conf" class="n">Conflicts</th><th data-sort="nr" class="n">Not ready</th><th data-sort="oq" class="n">Open Qs</th></tr></thead><tbody></tbody></table></div>
+  <button class="more" id="st-more" hidden></button>
+</section>
+
+<section role="tabpanel" id="tab-storymap" hidden>
+  <div class="smbar"><label for="sm-story" class="k">Story</label><select id="sm-story"></select>
+    <label class="k" style="font-size:12.5px"><input type="checkbox" id="sm-int"> show mobile-common internals</label>
+    <span class="k" id="sm-n"></span></div>
+  <div class="legend">
+    <span><svg viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="1.5"/></svg>call in code (TypeScript)</span>
+    <span><svg viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 3 2 3"/></svg>cross-repo link (app → mobile-common)</span>
+    <span><svg viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="6 3"/></svg>parsed from source</span>
+    <span><svg viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4" stroke="currentColor" stroke-width="1.5" stroke-dasharray="1.5 3.5"/></svg>MTC-ID / story folder</span>
+    <span><svg viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4" stroke="var(--k-know)" stroke-width="1.5" stroke-dasharray="4 2"/></svg>app-knowledge</span>
+  </div>
+  <div class="k" style="font-size:12.5px;margin-top:6px">Everything that feeds this story's tests, from mobile-common to app-knowledge. Click a card to trace its chain; Esc clears.</div>
+  <div class="scroller"><div class="board" id="board"><svg class="wires" id="wires"></svg></div></div>
+  <div class="box smside" id="sm-side"><span class="k">Select a card to see its details.</span></div>
+</section>
+
+<section role="tabpanel" id="tab-impact" hidden>
+  <div class="search"><input type="search" id="q" placeholder="Search: a mobile-common function, locator (LoginPage.email), PO method, BF, test, TC or story" aria-label="Search the graph" autocomplete="off" style="width:100%;max-width:640px">
+    <div class="sugg" id="sugg" role="listbox" hidden></div></div>
+  <div class="crumbs" id="crumbs"></div>
+  <div id="impact"><div class="empty">Pick something you plan to change (or a test/story you care about). You'll get the code it affects, the tests to execute, who already reuses it, and the setup it needs.</div></div>
+</section>
+
+<section role="tabpanel" id="tab-reuse" hidden>
+  <h3 style="margin:0 0 6px">mobile-common public API</h3>
+  <div class="k" style="font-size:12.5px;margin-bottom:8px">Green = already used by an app (number = places that call it). Grey = available, not used yet — check here before writing a new helper.</div>
+  <div class="tw"><table id="rw"><thead><tr><th>Import from</th><th class="n">Used</th><th>Exports</th></tr></thead><tbody></tbody></table></div>
+  <div class="bar" style="margin-top:22px"><strong>App Page Object methods &amp; Business Functions</strong>
+    <input type="search" id="ra-q" placeholder="Filter by name or file…" aria-label="Filter app code">
+    <select id="ra-k" aria-label="Kind"><option value="">PO methods + BFs</option><option value="po">PO methods</option><option value="bf">Business Functions</option></select>
+    <select id="ra-u" aria-label="Usage"><option value="">Any usage</option><option value="0">Not used yet</option></select>
+    <span class="k" id="ra-n"></span></div>
+  <div class="tw"><table id="ra"><thead><tr><th data-sort="label">Item</th><th data-sort="kind">Kind</th><th data-sort="where">Where</th><th data-sort="users" class="n">Used by</th><th data-sort="tests" class="n">Tests reached</th></tr></thead><tbody></tbody></table></div>
+  <button class="more" id="ra-more" hidden></button>
+</section>
+
+<section role="tabpanel" id="tab-knowledge" hidden>
+  <div class="tiles" id="ktiles"></div>
+  <h3 style="margin:20px 0 6px">Recorded app behaviour that contradicts a test's expected data</h3>
+  <div class="tw"><table id="kc"><thead><tr><th>Test</th><th>Conflict</th></tr></thead><tbody></tbody></table></div>
+  <h3 style="margin:20px 0 6px">Setup recipes</h3>
+  <div class="tw"><table id="kp"><thead><tr><th data-sort="label">Recipe</th><th data-sort="status">Status</th><th data-sort="exact" class="n">Tests (exact ID)</th><th data-sort="text" class="n">Tests (free text)</th></tr></thead><tbody></tbody></table></div>
+  <h3 style="margin:20px 0 6px">Stories with open questions</h3>
+  <div class="tw"><table id="ko"><thead><tr><th>Story notes</th><th>Summary</th></tr></thead><tbody></tbody></table></div>
+</section>
+<footer id="foot"></footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const N = DATA.nodes, KINDS = DATA.kinds, E = DATA.edges;
+const KIND_LABEL = { wc: "mobile-common", mod: "wiring", sym: "wiring", loc: "locator", po: "PO method", bf: "BF", test: "test", tc: "manual TC", story: "story", pre: "setup", fact: "fact", know: "notes" };
+const KIND_VAR = { wc: "--k-wc", mod: "--k-mod", sym: "--k-mod", loc: "--k-loc", po: "--k-po", bf: "--k-bf", test: "--k-test", tc: "--k-tc", story: "--k-story", pre: "--k-know", fact: "--k-know", know: "--k-know" };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const kindTag = n => `<span class="kind" style="background:var(${KIND_VAR[n.kind]})">${KIND_LABEL[n.kind]}</span>`;
+
+// adjacency; "know-text" (free-text "every test…") is kept out of impact walks
+const TEXT = KINDS.indexOf("know-text");
+const down = N.map(() => []), up = N.map(() => []), downT = N.map(() => []);
+for (const [a, b, k] of E) { if (k === TEXT) { downT[a].push(b); continue; } down[a].push(b); up[b].push(a); }
+function walk(start, adj) {
+  const seen = new Uint8Array(N.length), out = [], st = [start]; seen[start] = 1;
+  while (st.length) for (const x of adj[st.pop()]) if (!seen[x]) { seen[x] = 1; out.push(x); st.push(x); }
+  return out;
+}
+const byKind = k => N.filter(n => n.kind === k);
+const isManual = n => n.kind === "tc" && (n.flag || "").startsWith("manual only");
+
+document.getElementById("meta").textContent = "Repos: " + DATA.repos.map(r => `${r} @ ${DATA.commits[r]}`).join("  ·  ") +
+  `  ·  ${N.length.toLocaleString()} items, ${E.length.toLocaleString()} links`;
+
+// ---------- tabs + hash routing ----------
+const tabs = [...document.querySelectorAll("nav button")];
+function show(tab) {
+  tabs.forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  document.querySelectorAll("section[role=tabpanel]").forEach(s => s.hidden = s.id !== "tab-" + tab);
+}
+tabs.forEach(b => b.addEventListener("click", () => { show(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); }));
+
+// ---------- sortable table helper ----------
+function makeTable(el, rows, render, opts = {}) {
+  const page = opts.page || 100; let shown = page, key = opts.sort || null, dir = opts.dir || -1;
+  const more = opts.more;
+  const coll = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });   // SYN-2 before SYN-10
+  const cmp = (a, b) => typeof a === "number" && typeof b === "number" ? a - b : coll.compare(String(a ?? ""), String(b ?? ""));
+  function draw() {
+    const list = key ? [...rows()].sort((a, b) => cmp(a[key], b[key]) * dir) : rows();
+    el.querySelector("tbody").innerHTML = list.slice(0, shown).map(render).join("") ||
+      `<tr><td colspan="9" class="k">Nothing to show.</td></tr>`;
+    if (more) { more.hidden = list.length <= shown; more.textContent = `Show ${Math.min(page, list.length - shown)} more (${list.length - shown} hidden)`; }
+    if (opts.count) opts.count(list.length);
+  }
+  el.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    dir = key === th.dataset.sort ? -dir : (typeof rows()[0]?.[th.dataset.sort] === "number" ? -1 : 1); key = th.dataset.sort; draw();
+  }));
+  if (more) more.addEventListener("click", () => { shown += page; draw(); });
+  return { draw, reset() { shown = page; draw(); } };
+}
+
+// ---------- overview ----------
+const stories = byKind("story").map(s => {
+  const tcs = up[s.i].map(i => N[i]).filter(n => n.kind === "tc");
+  const tests = tcs.flatMap(tc => up[tc.i].map(i => N[i]).filter(n => n.kind === "test"));
+  const notes = up[s.i].map(i => N[i]).find(n => n.kind === "know");
+  const oq = notes && notes.flag ? parseInt(notes.flag) || 0 : 0;
+  return { i: s.i, label: s.label, title: s.sub || "", tests: tests.length, manual: tcs.filter(isManual).length,
+           conf: tests.filter(t => t.conflicts).length, nr: tests.filter(t => t.notready).length, oq, na: s.flag ? 1 : 0 };
+});
+const allTests = byKind("test");
+const tileHTML = (v, l, cls = "") => `<div class="tile ${cls}"><div class="v">${v.toLocaleString()}</div><div class="l">${l}</div></div>`;
+document.getElementById("tiles").innerHTML = [
+  tileHTML(stories.length, "stories"), tileHTML(allTests.length, "automated tests"),
+  tileHTML(byKind("tc").filter(isManual).length, "manual-only test cases"),
+  tileHTML(byKind("po").length, "Page Object methods"), tileHTML(byKind("loc").length, "locators"), tileHTML(byKind("bf").length, "Business Functions"),
+  tileHTML(allTests.filter(t => t.conflicts).length, "tests with knowledge conflicts", "bad"),
+  tileHTML(allTests.filter(t => t.notready).length, "tests not ready (setup)", "warn"),
+].join("");
+const stQ = document.getElementById("st-q"), stF = document.getElementById("st-f");
+const stTable = makeTable(document.getElementById("st"), () => {
+  const q = stQ.value.trim().toLowerCase(), f = stF.value;
+  return stories.filter(s => (!q || (s.label + " " + s.title).toLowerCase().includes(q)) && (!f || s[f] > 0));
+}, s => `<tr class="click" data-i="${s.i}"><td><code>${esc(s.label)}</code></td><td>${esc(s.title)}</td><td class="n">${s.tests}</td><td class="n">${s.manual || ""}</td>` +
+  `<td class="n">${s.conf ? `<span class="pill bad">${s.conf}</span>` : ""}</td><td class="n">${s.nr ? `<span class="pill warn">${s.nr}</span>` : ""}</td>` +
+  `<td class="n">${s.oq ? `<span class="pill mute">${s.oq}</span>` : ""}</td></tr>`,
+  { sort: "label", dir: 1, more: document.getElementById("st-more"), count: n => document.getElementById("st-n").textContent = `${n} shown` });
+stQ.addEventListener("input", () => stTable.reset()); stF.addEventListener("change", () => stTable.reset());
+document.querySelector("#st tbody").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) openStory(+tr.dataset.i); });
+stTable.draw();
+
+// ---------- story map: the column board, scoped to one story ----------
+const BCOLS = [
+  { t: "mobile-common", src: "functions this story uses", c: "--k-wc" }, { t: "App wiring", src: "utilities/ shims", c: "--k-mod" },
+  { t: "Locator", src: "LOCATORS map", c: "--k-loc" }, { t: "Page Object method", src: "pageObjects/", c: "--k-po" },
+  { t: "Business Function", src: "businessFunction/", c: "--k-bf" }, { t: "Spec test()", src: "tests/", c: "--k-test" },
+  { t: "Manual test case", src: "test-artifacts/<STORY>/test-cases/*.md", c: "--k-tc" }, { t: "User story", src: "test-artifacts/<STORY>/", c: "--k-story" },
+  { t: "App knowledge", src: "app-knowledge.md · app-behaviour.md · story-notes.md · clarifications.md", c: "--k-know" },
+];
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const smSel = document.getElementById("sm-story"), board = document.getElementById("board"), wires = document.getElementById("wires");
+smSel.innerHTML = [...stories].sort((a, b) => collator.compare(a.label, b.label))
+  .map(s => `<option value="${s.i}">${esc(s.label)} — ${esc(s.title)}${s.na ? " (not automated yet)" : ""}</option>`).join("");
+smSel.addEventListener("change", () => openStory(+smSel.value));
+document.getElementById("sm-int").addEventListener("change", () => openStory(+smSel.value));
+let sm = null;   // { set, edges, cards, down, up, focused }
+
+function openStory(si) {
+  show("storymap"); smSel.value = si; history.replaceState(null, "", "#story/" + si);
+  // the story + everything that feeds it (tests, TCs, BFs, PO methods, locators, mobile-common, knowledge)
+  // mobile-common: by default only the functions the app calls directly; internals behind the toggle
+  const showInt = document.getElementById("sm-int").checked;
+  const set = new Set([si, ...walk(si, up)].filter(i => N[i].kind !== "wc" || N[i].direct || showInt));
+  // knowledge attached to this story's tests/TCs (setup recipes point *into* tests, so they're already upstream)
+  const edges = E.filter(([a, b, k]) => k !== TEXT && set.has(a) && set.has(b));
+  board.querySelectorAll(".bcol").forEach(c => c.remove());
+  const cards = {};
+  BCOLS.forEach((col, ci) => {
+    const el = document.createElement("div"); el.className = "bcol";
+    const list = [...set].map(i => N[i]).filter(n => n.col === ci).sort((a, b) => collator.compare(a.label, b.label));
+    el.innerHTML = `<h4><i style="background:var(${col.c})"></i>${col.t} <span class="k">(${list.length})</span></h4><div class="src">${col.src}</div>`;
+    for (const n of list) {
+      const c = document.createElement("div");
+      c.className = "card"; c.tabIndex = 0; c.dataset.i = n.i; c.style.borderLeftColor = `var(${col.c})`;
+      c.innerHTML = `<div class="l">${esc(n.label)}</div>${n.sub ? `<div class="s">${esc(n.sub)}</div>` : ""}${n.where ? `<div class="w2">${esc(n.where)}</div>` : ""}` +
+        (n.flag ? `<div><span class="pill ${n.conflicts ? "bad" : "warn"}">${esc(n.flag)}</span></div>` : "");
+      c.title = [n.label, n.sub, n.where].filter(Boolean).join("\n");
+      el.appendChild(c); cards[n.i] = c;
+    }
+    board.appendChild(el);
+  });
+  const d = {}, u = {};
+  for (const [a, b] of edges) { (d[a] ||= []).push(b); (u[b] ||= []).push(a); }
+  sm = { set, edges, cards, down: d, up: u, focused: null };
+  const s = stories.find(x => x.i === si);
+  document.getElementById("sm-n").textContent = `${set.size} items · ${edges.length} links · ${s ? s.tests : 0} tests`;
+  document.getElementById("sm-side").innerHTML = '<span class="k">Select a card to see its details.</span>';
+  requestAnimationFrame(drawBoard);
+}
+
+function drawBoard() {
+  if (!sm || document.getElementById("tab-storymap").hidden) return;
+  const box = board.getBoundingClientRect(), frag = document.createDocumentFragment();
+  for (const [a, b, k] of sm.edges) {
+    const A = sm.cards[a], B = sm.cards[b]; if (!A || !B) continue;
+    const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect(), fwd = rb.left >= ra.right - 1;
+    const x1 = (fwd ? ra.right : ra.left) - box.left, y1 = ra.top + ra.height / 2 - box.top;
+    const x2 = (fwd ? rb.left : rb.right) - box.left, y2 = rb.top + rb.height / 2 - box.top;
+    const dx = fwd ? (x2 - x1) / 2 : -40;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    p.setAttribute("class", "w " + KINDS[k]); p.dataset.a = a; p.dataset.b = b;
+    frag.appendChild(p);
+  }
+  wires.replaceChildren(frag);
+  focusBoard();
+}
+
+function focusBoard() {
+  board.classList.toggle("dim", sm.focused != null);
+  Object.values(sm.cards).forEach(c => c.classList.remove("on", "self"));
+  wires.querySelectorAll("path").forEach(p => p.classList.remove("on"));
+  const side = document.getElementById("sm-side");
+  if (sm.focused == null) return;
+  const lw = (start, adj) => { const seen = new Set(), st = [start]; while (st.length) for (const x of adj[st.pop()] || []) if (!seen.has(x)) { seen.add(x); st.push(x); } return seen; };
+  const dn = lw(sm.focused, sm.down), upn = lw(sm.focused, sm.up), on = new Set([sm.focused, ...dn, ...upn]);
+  on.forEach(i => sm.cards[i] && sm.cards[i].classList.add("on"));
+  sm.cards[sm.focused].classList.add("self");
+  wires.querySelectorAll("path").forEach(p => { if (on.has(+p.dataset.a) && on.has(+p.dataset.b)) p.classList.add("on"); });
+  const n = N[sm.focused], t = [...dn].map(i => N[i]).filter(x => x.kind === "test");
+  side.innerHTML = `${kindTag(n)} <code>${esc(n.label)}</code> <span class="k">${esc(n.where || "")}</span>` +
+    `<div class="k" style="margin-top:2px">${esc(n.sub || "")}</div>` +
+    (["wc", "mod", "sym", "loc", "po", "bf"].includes(n.kind) ? `<div style="margin-top:4px">In this story it feeds <b>${t.length}</b> test(s): ${t.map(x => esc(x.label)).join(", ") || "none"}</div>` : "") +
+    (n.conflicts ? n.conflicts.map(c => `<div class="conf">⚠ ${esc(c)}</div>`).join("") : "") +
+    `<div style="margin-top:6px"><button class="btn" id="sm-impact" type="button">Open full impact (all stories) →</button></div>`;
+  document.getElementById("sm-impact").addEventListener("click", () => open(n.i));
+}
+board.addEventListener("click", e => { const c = e.target.closest(".card"); if (!c || !sm) return; const i = +c.dataset.i; sm.focused = sm.focused === i ? null : i; focusBoard(); });
+board.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { const c = e.target.closest(".card"); if (c) { e.preventDefault(); c.click(); } } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sm && !document.getElementById("tab-storymap").hidden) { sm.focused = null; focusBoard(); } });
+new ResizeObserver(() => requestAnimationFrame(drawBoard)).observe(board);
+tabs.find(b => b.dataset.tab === "storymap").addEventListener("click", () => {
+  if (!sm && stories.length) openStory(+smSel.options[0].value); else requestAnimationFrame(drawBoard);
+});
+
+// ---------- impact ----------
+const q = document.getElementById("q"), sugg = document.getElementById("sugg");
+const searchText = N.map(n => (n.label + " " + (n.sub || "") + " " + (n.where || "") + " " + (n.name || "")).toLowerCase());
+let hits = [], hi = 0;
+q.addEventListener("input", () => {
+  const s = q.value.trim().toLowerCase();
+  if (!s) { sugg.hidden = true; return; }
+  const terms = s.split(/\s+/);
+  hits = [];
+  for (let i = 0; i < N.length && hits.length < 200; i++) if (terms.every(t => searchText[i].includes(t))) hits.push(i);
+  const exact = hits.filter(i => N[i].label.toLowerCase().replace(/[.()\[\]]/g, "").startsWith(terms[0]));
+  hits = [...new Set([...exact, ...hits])].slice(0, 40); hi = 0;
+  sugg.innerHTML = hits.map((i, k) => `<div role="option" data-i="${i}" aria-selected="${k === 0}">${kindTag(N[i])}<code>${esc(N[i].label)}</code><span class="s">${esc(N[i].where || N[i].sub || "")}</span></div>`).join("") ||
+    `<div class="k">No match</div>`;
+  sugg.hidden = false;
+});
+q.addEventListener("keydown", e => {
+  if (sugg.hidden) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); hi = (hi + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
+    sugg.querySelectorAll("[role=option]").forEach((d, k) => d.setAttribute("aria-selected", String(k === hi))); sugg.children[hi]?.scrollIntoView({ block: "nearest" }); }
+  if (e.key === "Enter" && hits.length) { open(hits[hi]); }
+  if (e.key === "Escape") sugg.hidden = true;
+});
+sugg.addEventListener("click", e => { const d = e.target.closest("[data-i]"); if (d) open(+d.dataset.i); });
+document.addEventListener("click", e => { if (!e.target.closest(".search")) sugg.hidden = true; });
+
+const trail = [];
+function open(i, fromCrumb) {
+  show("impact"); sugg.hidden = true; q.value = "";
+  if (!fromCrumb) { const at = trail.indexOf(i); if (at >= 0) trail.splice(at, 1); trail.push(i); if (trail.length > 8) trail.shift(); }
+  history.replaceState(null, "", "#impact/" + i);
+  document.getElementById("crumbs").innerHTML = trail.length > 1 ? "Visited: " + trail.map(t => `<a data-i="${t}">${esc(N[t].label)}</a>`).join(" › ") : "";
+  renderImpact(i);
+  window.scrollTo({ top: 0 });
+}
+document.getElementById("crumbs").addEventListener("click", e => { const a = e.target.closest("a[data-i]"); if (a) open(+a.dataset.i, true); });
+
+const chip = (i, extra = "") => `<button class="chip ${extra}" data-i="${i}" title="${esc(N[i].where || N[i].sub || "")}">${esc(N[i].label)}</button>`;
+function capped(list, n, render, joiner = "") {
+  if (list.length <= n) return list.map(render).join(joiner);
+  return list.slice(0, n).map(render).join(joiner) + `<details><summary class="k">+${list.length - n} more</summary>${list.slice(n).map(render).join(joiner)}</details>`;
+}
+function groupBy(arr, f) { const m = new Map(); for (const x of arr) { const k = f(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; }
+
+function renderImpact(i) {
+  const n = N[i];
+  const dn = walk(i, down).map(x => N[x]), upn = walk(i, up).map(x => N[x]);
+  const of = (arr, kinds) => arr.filter(x => kinds.includes(x.kind));
+  const code = of(dn, ["wc", "mod", "sym", "loc", "po", "bf"]);
+  // tests to execute: downstream tests, or — for a test/TC/story — the tests feeding it
+  let tests = of(dn, ["test"]);
+  if (["test", "tc", "story"].includes(n.kind)) tests = n.kind === "test" ? [n] : of(upn, ["test"]);
+  if (n.kind === "pre") tests = tests.concat(downT[i].map(x => N[x]).filter(x => x.kind === "test" && !tests.includes(x)));
+  const byStory = groupBy(tests, t => t.label.replace(/^\[|\]$/g, "").replace(/-TC\d+$/, ""));
+  const specs = [...new Set(tests.map(t => t.spec || t.where.split(":")[0]))];
+  const tcs = n.kind === "tc" ? [n] : of(["test", "tc", "story"].includes(n.kind) ? upn.concat(dn) : dn, ["tc"]);
+
+  // direct neighbours, grouped, for the chain view
+  const grp = (ids) => { const g = groupBy(ids.map(x => N[x]), x => x.kind); return [...g.entries()].map(([k, list]) =>
+    `<div class="grp"><div class="h">${KIND_LABEL[k]} (${list.length})</div><div class="chips">${capped(list.map(x => x.i), 24, x => chip(x))}</div></div>`).join("") || '<div class="k">none</div>'; };
+
+  const know = upn.concat(dn).filter(x => ["pre", "fact", "know"].includes(x.kind));
+  const pres = n.kind === "test" ? byKind("pre").filter(p => (n.needs || []).includes(p.label.split(" · ")[0])) : know.filter(x => x.kind === "pre");
+  const confl = n.conflicts || (n.kind === "story" || n.kind === "tc" ? tests.flatMap(t => (t.conflicts || []).map(c => `${t.label}: ${c}`)) : []);
+  const users = ["wc", "loc", "po", "bf", "sym", "mod"].includes(n.kind) ? down[i].map(x => N[x]) : [];
+  // a short file list runs as-is; a long one runs the common folder (and the full list stays copyable)
+  let cmd = "", cmdNote = "";
+  if (specs.length && specs.length <= 12) cmd = `npx wdio run ./config/wdio.conf.ts ${specs.map(s => `--spec ${s}`).join(" ")}`;
+  else if (specs.length) {
+    const parts = specs.map(s => s.split("/")); let k = 0;
+    while (parts.every(p => p[k] === parts[0][k]) && k < parts[0].length - 1) k++;
+    const dir = parts[0].slice(0, k).join("/");
+    cmd = `npx wdio run ./config/wdio.conf.ts --spec "${dir}/**/*.spec.ts"`;
+    cmdNote = `${specs.length} spec files — that is most of <code>${esc(dir)}</code>, so run the folder. <button class="more" id="copy-list" type="button">Copy the exact ${specs.length}-file list instead</button>`;
+  }
+  // setup the affected tests need (for code items) — exact-ID links only
+  const needAgg = new Map();
+  if (!["test", "tc", "story", "pre"].includes(n.kind)) for (const t of tests) for (const p of t.needs || []) needAgg.set(p, (needAgg.get(p) || 0) + 1);
+  const notReadyAgg = n.kind === "test" ? [] : tests.filter(t => t.notready);
+
+  document.getElementById("impact").innerHTML = `
+  <div class="focus">${kindTag(n)} <span class="t">${esc(n.label)}</span>
+    <div class="k" style="margin-top:2px">${esc(n.sub || "")}${n.where ? ` · <code>${esc(n.where)}</code>` : ""}</div>
+    ${n.flag ? `<div style="margin-top:4px"><span class="pill ${n.conflicts ? "bad" : "warn"}">${esc(n.flag)}</span></div>` : ""}
+    ${n.kind === "story" ? `<div style="margin-top:6px"><button class="btn" type="button" data-story="${n.i}">View story map →</button></div>` : ""}</div>
+  <div class="grid4">
+    <div class="box"><h3>Affected code</h3><div class="big">${code.length}</div>
+      ${code.length ? [...groupBy(code, x => x.kind).entries()].map(([k, l]) => `<div class="grp"><div class="h">${KIND_LABEL[k]} (${l.length})</div><div class="chips">${capped(l.map(x => x.i), 16, x => chip(x))}</div></div>`).join("")
+        : `<div class="k">${["test", "tc", "story", "pre", "fact", "know"].includes(n.kind) ? "This item is not code — see the chain below for the code that feeds it." : "Nothing downstream."}</div>`}</div>
+    <div class="box"><h3>Tests to execute</h3><div class="big">${tests.length} <span class="k" style="font-size:13px;font-weight:400">in ${specs.length} spec file(s), ${byStory.size} stor${byStory.size === 1 ? "y" : "ies"}</span></div>
+      ${cmd ? `<div class="cmd"><code id="cmd">${esc(cmd)}</code><button id="copy" type="button">Copy</button></div>` : ""}
+      ${cmdNote ? `<div class="k" style="font-size:12.5px;margin-top:4px">${cmdNote}</div>` : ""}
+      ${[...byStory.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 60).map(([s, l]) =>
+        `<details><summary><code>${esc(s)}</code> <span class="k">${l.length} test(s)</span></summary><div class="chips" style="margin:4px 0">${l.map(t => chip(t.i)).join("")}</div></details>`).join("")}
+      ${byStory.size > 60 ? `<div class="k">… ${byStory.size - 60} more stories</div>` : ""}
+      ${tcs.length ? `<div class="k" style="margin-top:4px">${tcs.length} manual test case(s) covered.</div>` : ""}</div>
+    <div class="box"><h3>Reusable code</h3>${users.length
+      ? `<div><code>${esc(n.label)}</code> is used directly by <b>${users.length}</b> place(s)</div><div class="chips" style="margin-top:4px">${capped(users.map(x => x.i), 20, x => chip(x))}</div>`
+      : `<div class="k">${["wc", "loc", "po", "bf"].includes(n.kind) ? "Not used by anything yet — available for reuse." : "Select a mobile-common item, locator, PO method or BF to see who already reuses it."}</div>`}</div>
+    <div class="box"><h3>Setup &amp; knowledge</h3>
+      ${confl.length ? confl.slice(0, 8).map(c => `<div class="conf">⚠ ${esc(c)}</div>`).join("") + (confl.length > 8 ? `<div class="k">… ${confl.length - 8} more</div>` : "") : ""}
+      ${pres.length || !needAgg.size ? `<div><span class="k">Setup recipes:</span> ${pres.length ? pres.map(p => chip(p.i)).join(" ") : "none linked by ID"}</div>` : ""}
+      ${needAgg.size ? `<div><span class="k">Affected tests need:</span> ${[...needAgg.entries()].map(([p, c]) => `${esc(p)} <span class="k">(${c} test${c > 1 ? "s" : ""})</span>`).join(", ")}</div>` : ""}
+      ${notReadyAgg.length ? `<div><span class="pill warn">${notReadyAgg.length} affected test(s) not ready — setup still "question"</span></div>` : ""}
+      ${n.broad && n.broad.length ? `<div class="k">Also "every test" (free text, not counted): ${esc(n.broad.join(", "))}</div>` : ""}
+      ${n.notready ? `<div><span class="pill warn">not ready: ${esc(n.notready.join(", "))} (question)</span></div>` : ""}
+      <div style="margin-top:4px"><span class="k">Recorded behaviour / notes:</span> ${know.filter(x => x.kind !== "pre").slice(0, 6).map(x => esc(x.sub)).join(" · ") || "none"}</div></div>
+  </div>
+  <div class="box" style="margin-top:12px"><h3>Chain — direct neighbours (click to move)</h3>
+    <div class="chain"><div><div class="k" style="margin-bottom:4px">Feeds into this (upstream)</div>${grp(up[i])}</div><div class="mid">→</div>
+    <div><div class="k" style="margin-bottom:4px">Depends on this (downstream)</div>${grp(down[i])}</div></div></div>`;
+  const copy = async (btn, text, el) => {
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch { const r = document.createRange(); r.selectNodeContents(el); getSelection().removeAllRanges(); getSelection().addRange(r); btn.textContent = "Selected — Ctrl+C"; }
+  };
+  const cp = document.getElementById("copy");
+  if (cp) cp.addEventListener("click", () => copy(cp, cmd, document.getElementById("cmd")));
+  const cl = document.getElementById("copy-list");
+  if (cl) cl.addEventListener("click", () => copy(cl, `npx wdio run ./config/wdio.conf.ts ${specs.map(s => `--spec ${s}`).join(" ")}`, document.getElementById("cmd")));
+}
+document.getElementById("impact").addEventListener("click", e => {
+  const s = e.target.closest("[data-story]"); if (s) { openStory(+s.dataset.story); return; }
+  const c = e.target.closest(".chip[data-i]"); if (c) open(+c.dataset.i);
+});
+
+// ---------- reuse ----------
+const directUsers = i => down[i].filter(x => N[x].col >= 1).length;
+document.querySelector("#rw tbody").innerHTML = DATA.reuse.filter(r => Object.keys(r.names).length).map(r => {
+  const names = Object.entries(r.names), used = names.filter(([, c]) => c > 0), unused = names.filter(([, c]) => !c);
+  return `<tr><td><code>${esc(r.pkg)}/${esc(r.sub)}</code></td><td class="n">${used.length} / ${names.length}</td><td>` +
+    `<div class="chips">${used.sort((a, b) => b[1] - a[1]).map(([k, c]) => `<span class="chip u">${esc(k)} <b>${c}</b></span>`).join("")}</div>` +
+    (unused.length ? `<details><summary class="k">${unused.length} available, not used yet</summary><div class="chips" style="margin-top:4px">${unused.map(([k]) => `<span class="chip">${esc(k)}</span>`).join("")}</div></details>` : "") + `</td></tr>`;
+}).join("");
+let reachCache = null;
+const appRows = () => reachCache ||= [...byKind("po"), ...byKind("bf")].map(n => ({ i: n.i, label: n.label, kind: n.kind, where: n.where,
+  users: down[n.i].filter(x => N[x].kind === (n.kind === "po" ? "bf" : "test")).length, tests: walk(n.i, down).filter(x => N[x].kind === "test").length }));
+const raQ = document.getElementById("ra-q"), raK = document.getElementById("ra-k"), raU = document.getElementById("ra-u");
+const raTable = makeTable(document.getElementById("ra"), () => {
+  const s = raQ.value.trim().toLowerCase();
+  return appRows().filter(r => (!raK.value || r.kind === raK.value) && (raU.value === "" || r.users === 0) && (!s || (r.label + " " + r.where).toLowerCase().includes(s)));
+}, r => `<tr class="click" data-i="${r.i}"><td><code>${esc(r.label)}</code></td><td>${KIND_LABEL[r.kind]}</td><td><code>${esc(r.where)}</code></td>` +
+  `<td class="n">${r.users || '<span class="pill mute">not used</span>'}</td><td class="n">${r.tests}</td></tr>`,
+  { sort: "users", dir: -1, more: document.getElementById("ra-more"), count: n => document.getElementById("ra-n").textContent = `${n} items` });
+[raQ, raK, raU].forEach(el => el.addEventListener(el.tagName === "INPUT" ? "input" : "change", () => raTable.reset()));
+document.querySelector("#ra tbody").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) open(+tr.dataset.i); });
+let raDrawn = false;
+tabs.find(b => b.dataset.tab === "reuse").addEventListener("click", () => { if (!raDrawn) { raDrawn = true; raTable.draw(); } });
+
+// ---------- knowledge ----------
+const preRows = byKind("pre").map(p => ({ i: p.i, label: p.label, status: p.status || "",
+  exact: down[p.i].filter(x => N[x].kind === "test").length, text: downT[p.i].filter(x => N[x].kind === "test").length, flag: p.flag }));
+document.getElementById("ktiles").innerHTML = [
+  tileHTML(allTests.filter(t => t.conflicts).length, "tests with knowledge conflicts", "bad"),
+  tileHTML(allTests.filter(t => t.notready).length, "tests not ready", "warn"),
+  tileHTML(preRows.filter(p => p.flag).length, "setup recipes still 'question'", "warn"),
+  tileHTML(preRows.filter(p => p.text && !p.exact).length, "recipes linked only by free text"),
+  tileHTML(byKind("know").filter(k => k.flag).length, "stories with open questions"),
+].join("");
+document.querySelector("#kc tbody").innerHTML = allTests.filter(t => t.conflicts).map(t =>
+  `<tr class="click" data-i="${t.i}"><td><code>${esc(t.label)}</code></td><td class="conf">${t.conflicts.map(esc).join("<br>")}</td></tr>`).join("") ||
+  `<tr><td colspan="2" class="k">No conflicts.</td></tr>`;
+makeTable(document.getElementById("kp"), () => preRows, p => `<tr class="click" data-i="${p.i}"><td>${esc(p.label)}</td><td>${p.flag ? `<span class="pill warn">${esc(p.status)}</span>` : esc(p.status)}</td>` +
+  `<td class="n">${p.exact}</td><td class="n">${p.text ? `<span class="k">${p.text}</span>` : ""}</td></tr>`, { sort: "label", dir: 1 }).draw();
+document.querySelector("#ko tbody").innerHTML = byKind("know").filter(k => k.flag).map(k =>
+  `<tr class="click" data-i="${k.i}"><td><code>${esc(k.label)}</code></td><td>${esc(k.sub)}</td></tr>`).join("") || `<tr><td colspan="2" class="k">None.</td></tr>`;
+document.getElementById("tab-knowledge").addEventListener("click", e => { const tr = e.target.closest("tr[data-i]"); if (tr) open(+tr.dataset.i); });
+
+document.getElementById("foot").textContent = "Generated locally by igs-impact-map: the TypeScript compiler resolves every use in the app repo, through its shims, to mobile-common source, " +
+  "plus test-artifacts (story notes, clarifications, manual cases), app-knowledge.md and app-behaviour.md. Every item shows its file:line — open it before relying on a result.";
+
+// deep link: #impact/<id> or #<tab>
+const h = location.hash.slice(1);
+if (h.startsWith("impact/") && N[+h.split("/")[1]]) open(+h.split("/")[1]);
+else if (h.startsWith("story/") && N[+h.split("/")[1]]) openStory(+h.split("/")[1]);
+else if (["impact", "reuse", "knowledge", "storymap"].includes(h)) document.querySelector(`nav button[data-tab="${h}"]`).click();
+</script>
+</body>
+</html>

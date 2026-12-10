@@ -1,0 +1,152 @@
+name: Device Farm tests
+
+# Live runs on real Android devices in AWS Device Farm, started from GitHub (decision A15: GitHub
+# hosts the repo and CI; Device Farm is only the device provider). On demand: Actions → Device
+# Farm tests → Run workflow. scripts/run-devicefarm.ts packages the tests, uploads the build, the
+# bundle and testspec.yaml, schedules the run on the device pool and (by default) waits for it.
+# Register: GITHUB-SETUP.md (R2, R8, R9).
+#
+# AWS sign-in, one of:
+#   - OIDC (preferred, no stored key): repository variable AWS_DEVICEFARM_ROLE_ARN = an IAM role
+#     that trusts this repo through GitHub's OIDC provider and may use Device Farm;
+#   - access keys: repository secrets AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY of an IAM user
+#     limited to Device Farm (used only when AWS_DEVICEFARM_ROLE_ARN is not set).
+#
+# The bundle never carries .env or any secret (STATUS K3): tests that need app accounts on the
+# device host can't sign in until credentials are passed as run parameters (STATUS K2).
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: URL of the Android build (.apk) to test; empty → the secret DEVICEFARM_APP_URL
+        type: string
+        required: false
+      spec:
+        description: Optional spec file (TC_SPEC), e.g. apps/SampleApp/test/specs/login.spec.ts
+        type: string
+        required: false
+      suite:
+        description: Test suite from test-suites.json (ignored when grep is set)
+        type: choice
+        options: [none, Smoke, Sanity, Regression]
+        default: none
+      grep:
+        description: Optional test-title filter (TC_GREP), e.g. "[TC001]|[TC002]" (brackets literal)
+        type: string
+        required: false
+      wait:
+        description: Wait for the run's result (the job fails when the run doesn't pass)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  # OIDC token for aws-actions/configure-aws-credentials (unused with access keys).
+  id-token: write
+
+# One Device Farm run at a time: the tests share app accounts and data. A new run waits.
+concurrency:
+  group: devicefarm
+  cancel-in-progress: false
+
+jobs:
+  devicefarm:
+    name: Device Farm (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      AWS_REGION: us-west-2 # the only Device Farm region (scripts/run-devicefarm.ts)
+      # Project and pool ARNs may be set as variables or as secrets (either works).
+      AWS_DEVICE_FARM_PROJECT_ARN: ${{ vars.AWS_DEVICE_FARM_PROJECT_ARN || secrets.AWS_DEVICE_FARM_PROJECT_ARN }}
+      AWS_DEVICE_FARM_DEVICE_POOL_ARN: ${{ vars.AWS_DEVICE_FARM_DEVICE_POOL_ARN || secrets.AWS_DEVICE_FARM_DEVICE_POOL_ARN }}
+      ANDROID_APP_PATH: android_apk/SampleApp.apk
+      DEVICEFARM_APP_PATH: android_apk/SampleApp.apk
+      # Self-healing never runs in CI (decision A13).
+      IGS_SELF_HEALING_MODE: "off"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install dependencies
+        # The shared packages are npm workspaces (packages/); npm ci builds them in `prepare`.
+        run: npm ci --no-audit --no-fund
+
+      - name: Check the settings are set
+        # Names only; a missing setting fails here with its name instead of mid-run.
+        env:
+          ROLE_ARN: ${{ vars.AWS_DEVICEFARM_ROLE_ARN }}
+          ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          APP_URL: ${{ inputs.app_url || secrets.DEVICEFARM_APP_URL }}
+        run: |
+          missing=""
+          for k in AWS_DEVICE_FARM_PROJECT_ARN AWS_DEVICE_FARM_DEVICE_POOL_ARN; do
+            [ -n "${!k}" ] || missing="$missing $k"
+          done
+          if [ -z "$ROLE_ARN" ] && { [ -z "$ACCESS_KEY_ID" ] || [ -z "$SECRET_ACCESS_KEY" ]; }; then
+            missing="$missing AWS_DEVICEFARM_ROLE_ARN-or-AWS_ACCESS_KEY_ID+AWS_SECRET_ACCESS_KEY"
+          fi
+          [ -n "$APP_URL" ] || missing="$missing app_url-or-DEVICEFARM_APP_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Not set (GITHUB-SETUP.md R8):$missing"
+            exit 1
+          fi
+
+      - name: Download the build
+        env:
+          APP_URL: ${{ inputs.app_url || secrets.DEVICEFARM_APP_URL }}
+        run: |
+          mkdir -p "$(dirname "$ANDROID_APP_PATH")"
+          curl -fsSL --retry 3 -o "$ANDROID_APP_PATH" "$APP_URL"
+          echo "Downloaded $(du -h "$ANDROID_APP_PATH" | cut -f1) to $ANDROID_APP_PATH"
+
+      - name: AWS sign-in (OIDC role)
+        if: vars.AWS_DEVICEFARM_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEVICEFARM_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: AWS sign-in (access keys)
+        if: vars.AWS_DEVICEFARM_ROLE_ARN == ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Run on Device Farm
+        env:
+          TC_SPEC: ${{ inputs.spec }}
+          TC_GREP: ${{ inputs.grep }}
+          SUITE: ${{ inputs.suite || 'none' }}
+          WAIT: ${{ inputs.wait }}
+        run: |
+          if [ -z "$TC_GREP" ] && [ "$SUITE" != "none" ]; then
+            # The suite's TC_GREP value; exits non-zero for an unknown or empty suite, so a run of
+            # no tests never passes.
+            TC_GREP=$(npx igs-test-suites grep "$SUITE") || {
+              echo "::error::suite $SUITE has no tests in test-suites.json (or is not a suite)"
+              exit 1
+            }
+            export TC_GREP
+            echo "Suite $SUITE: $(npx igs-test-suites list "$SUITE" | wc -l) tests"
+          fi
+          if [ "$WAIT" = "true" ]; then
+            npm run test:devicefarm:aws -- --wait
+          else
+            npm run test:devicefarm:aws
+          fi
+
+      - name: Keep the run record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devicefarm-${{ github.run_number }}
+          path: reports/devicefarm-run.json
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,159 @@
+{
+  "$comment": "The checklist of what the kit's rendered files cite from the master prompt, per runner: each section's number and a pattern its heading must match, plus R-rules that must appear in §2. The prompt is kit-owned (mobile decision E2, kit/files.webdriverio/[[masterPrompt]]); test/master-prompt.test.mjs fails when this list, the kit's citations and the kit's own prompt disagree.",
+  "webdriverio": {
+    "sections": [
+      {
+        "id": "2",
+        "topic": "non-negotiable rules"
+      },
+      {
+        "id": "6.1",
+        "topic": "element inventory"
+      },
+      {
+        "id": "6.2",
+        "topic": "locator traceability"
+      },
+      {
+        "id": "6.3",
+        "topic": "locator priority"
+      },
+      {
+        "id": "6.4",
+        "topic": "platform-keyed locator"
+      },
+      {
+        "id": "7.1",
+        "topic": "page object"
+      },
+      {
+        "id": "7.2",
+        "topic": "business function"
+      },
+      {
+        "id": "7.2.1",
+        "topic": "no false pass"
+      },
+      {
+        "id": "7.3",
+        "topic": "test"
+      },
+      {
+        "id": "7.3.1",
+        "topic": "run-analysis"
+      },
+      {
+        "id": "7.4",
+        "topic": "JSON data"
+      },
+      {
+        "id": "9",
+        "topic": "assertion"
+      },
+      {
+        "id": "10",
+        "topic": "toast"
+      },
+      {
+        "id": "12",
+        "topic": "test independence"
+      },
+      {
+        "id": "12.1",
+        "topic": "cross-test"
+      },
+      {
+        "id": "12.2",
+        "topic": "precondition"
+      },
+      {
+        "id": "14",
+        "topic": "validation checklist"
+      }
+    ],
+    "rules": [
+      "R17",
+      "R18",
+      "R19",
+      "R20"
+    ]
+  },
+  "webdriverio-web": {
+    "sections": [
+      {
+        "id": "2",
+        "topic": "non-negotiable rules"
+      },
+      {
+        "id": "6.1",
+        "topic": "element inventory"
+      },
+      {
+        "id": "6.2",
+        "topic": "locator traceability"
+      },
+      {
+        "id": "6.3",
+        "topic": "locator priority"
+      },
+      {
+        "id": "6.4",
+        "topic": "locator map"
+      },
+      {
+        "id": "7.1",
+        "topic": "page object"
+      },
+      {
+        "id": "7.2",
+        "topic": "business function"
+      },
+      {
+        "id": "7.2.1",
+        "topic": "no false pass"
+      },
+      {
+        "id": "7.3",
+        "topic": "test"
+      },
+      {
+        "id": "7.3.1",
+        "topic": "run-analysis"
+      },
+      {
+        "id": "7.4",
+        "topic": "JSON data"
+      },
+      {
+        "id": "9",
+        "topic": "assertion"
+      },
+      {
+        "id": "10",
+        "topic": "toast"
+      },
+      {
+        "id": "12",
+        "topic": "test independence"
+      },
+      {
+        "id": "12.1",
+        "topic": "cross-test"
+      },
+      {
+        "id": "12.2",
+        "topic": "precondition"
+      },
+      {
+        "id": "14",
+        "topic": "validation checklist"
+      }
+    ],
+    "rules": [
+      "R17",
+      "R18",
+      "R19",
+      "R20"
+    ]
+  }
+}

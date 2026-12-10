@@ -1,0 +1,99 @@
+# <TASK-ID> · <title>
+
+**Layer:** `Page Object | Business Function | JSON data | Test spec | Manifest`   ·   **Tier:** `1 | 2 | 3`   ·   **Depends on:** `<TASK-ID>` | none   ·   **Review required:** yes | no
+
+> Lives at `<TEST_ARTIFACTS_DIR>/tasks/<TASK-ID>.md`. Placeholders resolve in `tech-stack.md`. Contracts resolve in `story.md`. Delete instruction comments before use.
+
+## Read first (≤3 files — and ONLY these)
+
+- `<path>` — why this one
+- `story.md` — the pinned contracts this task points at
+
+## Touches (exhaustive — the executor may not edit anything else)
+
+<!-- For a `TASK-SPEC`, write the estimate and the budget side by side: `<spec path> — create (about <N> lines after Prettier — an estimate, not a limit; audit budget C10.1: spec ≤ 300 lines, each step() ≤ 50, any other file ≤ 400)`. -->
+
+- `<path>` — create | modify
+
+## Do NOT touch
+
+- `<path>` — reason (usually: owned by another task, or pre-existing debt)
+
+## Spec (decision-complete)
+
+<!--
+Test: could a competent junior implement this without asking one question?
+- Point at story.md for BF signatures, data layers, selector inventory. Never restate them.
+- Use LITERAL identifiers copy-pasted from code / live UI, never paraphrased ones.
+- A study, site or other reference value says which form the field wants (label, title or
+  code, as the live list or picker shows it) and the data field that carries it (`studyTitle`,
+  not `study`).
+- Toast assertions use BODY TEXT ONLY (the app's toast format is in the master prompt §10).
+- Layer rules (Master Prompt §2): PO uses UICommands.generic*(); BF returns actual UI
+  values + message (never bare {success}); spec imports BFs + assertCommands only.
+-->
+
+1. <step>
+2. <step>
+
+<!-- Pinned members: every PO method and BF output field `story.md` pins that this task builds has its own numbered line above saying what implements it. A pinned member with no line is built by nobody.
+     Key-complete data: a `TASK-DATA` row lists every key its spec rows read (no "as TC03" rows), and the acceptance counts below are generated from the same list as these lines. -->
+
+## Assertions / tests — implement in THIS change (for TASK-SPEC / TASK-BF)
+
+<!-- Enumerated, not "add tests". Ship in the same commit. Assert on ACTUAL values
+via assertCommands (assertTextEqualsDirectly / assertToContain / assertToBe), never
+on String(result.success). For TASK-SPEC, group them by step — `step("Step n — …")` from
+@wdio/allure-reporter, named from the manual case's "### Step n — …" headings ("Steps a–b — …"
+when one BF call covers several); master prompt §2 R18–R20, §7.3.1. -->
+
+1. **Given** … **When** … **Then** … (assert `<actual value>` == `<expected>`)
+
+<!-- TASK-SPEC example:
+Step "Steps 1–2 — Open the login screen, submit an invalid email" → `out = executeX(…)`;
+  assert `out.loginError` == "Unable to sign in" (label "Step 2: error under the Email field")
+Step "Step 3 — Check the user stays on the login screen" → assert `out.loginScreenShown` == true -->
+
+
+## Acceptance (STATIC — all must pass; the live run is a story gate, not here)
+
+<!--
+ANCHOR EVERY PATTERN. Word boundaries; call-site anchors when you mean a call.
+  BAD:  count occurrences of `[[exampleBf.name]]`   ← also matches the import
+  GOOD: count occurrences of `\b[[exampleBf.name]]\(`  ← call sites only
+Prefer an exact expected count over "must be empty" when a legitimate occurrence exists.
+RUN EACH PATTERN ON THE PINNED CODE FIRST and read every hit, comments included:
+  BAD:  `\bas\b` for a cast   ← also matches "as" in a comment
+  GOOD: ` as (const|unknown|any|[A-Z]\w*)\b` on non-comment lines
+Counts and line caps come from the Prettier-formatted pinned code (JSDoc included), never an estimate.
+A line reads only files in Touches. A line that must read another file (a constant, a fixture, the
+manifest) is run by the planner at the story branch's HEAD first, with its expected output here.
+A line that already fails at HEAD for a reason this task does not fix is a spec defect: drop the
+file from the line, or put the fix in Touches.
+-->
+
+- [ ] `npx tsc --noEmit` → no new errors vs baseline (delta rule)
+- [ ] `npm run lint` → no new issues vs baseline
+- [ ] `bash audit/scripts/automation-review.sh changed` → `REVIEW_RESULT: PASS`
+- [ ] `<anchored search>` → exactly `<n>` (the `<n>` <what> in `<file>`)
+- [ ] (TASK-SPEC) `wc -l <spec>` → at most 300 (C10.1 spec budget; any other source file 400). Never the estimate; never shorten names or merge steps to fit — split the task instead.
+- [ ] relevant `[[masterPrompt]]` §14 checklist items
+
+**Delta rule:** files you *created* must be fully clean; files you *modified* must have **zero new** issues vs baseline — measure with `./scripts/delta-check.sh`. Pre-existing debt is not yours to fix and not yours to worsen.
+
+## Stop conditions
+
+Stop and report — do not improvise — if:
+
+- anything in the Spec is ambiguous or missing;
+- a fix would require touching a file outside **Touches**;
+- an acceptance check fails twice after honest attempts → **two-strike handoff** (`[[handoffTemplateFile]]`);
+- no stable locator exists → output **REQUEST-FOR-TESTIDS** and STOP;
+- a security, permission, or data-isolation assertion fails → **escalate loudly, never soften the assertion**.
+
+## Operator gate (live run — NOT executor acceptance)
+
+<!-- The executor sandbox cannot drive the live app. This runs in an operator/CI
+session. A live-app / auth / network failure is class ENVIRONMENT → human, no strike. -->
+
+- [ ] `[[commands.liveRunFeature]]`[[specPathNote]] → green

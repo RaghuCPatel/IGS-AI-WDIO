@@ -1,0 +1,31 @@
+name: "CI — shared packages"
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # engines: node >=20; 24 is the local development version.
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Build first: packages typecheck against each other's built `dist/` (e.g. tooling → core).
+      - run: npm run build:packages
+      - run: npm run typecheck:packages
+      # Golden + resolver equivalence (CJS and ESM builds), the kit-render and audit-gate tests,
+      # and the wdio package's tests against its built output (no device needed).
+      - run: npm run test:packages
+      - run: npx prettier --check .

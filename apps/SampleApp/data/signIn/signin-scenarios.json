@@ -1,0 +1,14 @@
+{
+  "scenarios": [
+    {
+      "id": "SAMPLE-1-TC01",
+      "description": "Wrong password shows the sign-in error banner",
+      "account": "validUser",
+      "wrongPassword": "wrong{{RANDOM}}",
+      "expect": {
+        "signInHeading": "Sign In",
+        "errorBannerPrefix": "Unable to sign in"
+      }
+    }
+  ]
+}

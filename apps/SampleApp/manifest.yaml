@@ -1,0 +1,13 @@
+# Business Function reuse index for the SampleApp mobile app — READ FIRST (R2 Reuse First).
+# Contract: .mcp-context/bf-manifest-schema.json.
+app: SampleApp
+version: "1.0"
+businessFunctions:
+  - id: sampleAppSignIn
+    name: executeSampleAppSignIn
+    path: businessFunction/signInBusinessFunction/sampleAppSignIn.ts
+    export: executeSampleAppSignIn
+    inputType: SampleAppSignInInput
+    outputType: SampleAppSignInOutput
+    tags: [signIn, android, ios]
+    dependsOn: [signInPage]

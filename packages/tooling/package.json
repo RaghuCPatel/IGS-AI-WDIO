@@ -1,0 +1,83 @@
+{
+  "name": "@igs/mobile-tooling",
+  "version": "0.18.2",
+  "description": "Lint / format / tsconfig presets and repo tooling scripts shared by all consumers.",
+  "license": "UNLICENSED",
+  "formerRepositoryNames": [
+    "igs-test-automation-mobile"
+  ],
+  "type": "module",
+  "bin": {
+    "igs-analyze-run": "./scripts/analyze-run.mjs",
+    "igs-code-quality-report": "./scripts/code-quality-report.mjs",
+    "igs-fetch-jira-story": "./scripts/fetch-jira-story.mjs",
+    "igs-fetch-test-cases": "./scripts/fetch-test-cases.mjs",
+    "igs-impact-map": "./scripts/impact-map.mjs",
+    "igs-sync-manifest": "./scripts/sync-manifest.mjs",
+    "igs-test-suites": "./scripts/test-suites.mjs",
+    "igs-validate-manifest": "./scripts/validate-manifest.mjs"
+  },
+  "exports": {
+    "./eslint": "./eslint/index.mjs",
+    "./tsconfig/webdriverio-esm.json": "./tsconfig/webdriverio-esm.json",
+    "./prettier": "./prettier/index.json",
+    "./lint-staged": "./lint-staged/index.mjs",
+    "./zephyr-text": {
+      "types": "./scripts/lib/zephyrText.d.ts",
+      "default": "./scripts/lib/zephyrText.mjs"
+    },
+    "./schemas/bf-manifest.schema.json": "./schemas/bf-manifest.schema.json",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "zephyr-text": [
+        "scripts/lib/zephyrText.d.ts"
+      ]
+    }
+  },
+  "files": [
+    "eslint",
+    "lint-staged",
+    "prettier",
+    "tsconfig",
+    "scripts",
+    "schemas"
+  ],
+  "scripts": {
+    "test": "node ../../tools/run-node-tests.mjs test"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.4",
+    "@typescript-eslint/parser": "^8.58.0",
+    "@igs/mobile-core": "0.16.0",
+    "ajv": "^8.20.0",
+    "dotenv": "^17.3.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-import-resolver-typescript": "^4.4.4",
+    "eslint-plugin-import-x": "^4.16.2",
+    "eslint-plugin-json": "^4.0.1",
+    "eslint-plugin-prettier": "^5.5.5",
+    "exceljs": "^4.4.0",
+    "globals": "^14.0.0",
+    "js-yaml": "^4.1.1",
+    "typescript-eslint": "^8.58.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.39.4",
+    "prettier": "^3.8.3",
+    "typescript": ">=5.0.0 <7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "prettier": {
+      "optional": true
+    },
+    "typescript": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "eslint": "9.39.4"
+  },
+  "private": true
+}

@@ -1,0 +1,46 @@
+﻿version: 0.1
+
+phases:
+  install:
+    commands:
+      - node --version
+      - npm --version
+      # Install project dependencies (node_modules excluded from bundle - platform-specific).
+      # --ignore-scripts skips husky (no .git in the bundle), so the shared workspace packages
+      # (packages/, bundled as sources) are built explicitly.
+      - npm ci --ignore-scripts
+      - npm run build:packages
+      # Confirm Device Farm pre-installed Appium is available
+      - which appium
+      - appium driver list --installed || true
+
+  pre_test:
+    commands:
+      - adb wait-for-device
+      - adb devices
+      - echo "App path $DEVICEFARM_APP_PATH"
+      # Start Device Farm pre-installed Appium in background on port 4723
+      - appium --base-path / --port 4723 --log /tmp/appium.log &
+      - echo "Appium starting in background..."
+      # Wait up to 60s for Appium to accept connections
+      - >-
+        for i in $(seq 1 30); do
+          curl -sf http://127.0.0.1:4723/status > /dev/null 2>&1 && echo "Appium ready after $((i*2))s" && break;
+          echo "Waiting for Appium attempt $i/30";
+          sleep 2;
+        done
+      - curl -s http://127.0.0.1:4723/status || true
+
+  test:
+    commands:
+      - cd $DEVICEFARM_TEST_PACKAGE_PATH
+      - node --version
+      - npx wdio run config/wdio.devicefarm.conf.ts
+
+  post_test:
+    commands:
+      - echo "Tests completed"
+      - cat /tmp/appium.log || true
+
+artifacts:
+  - $DEVICEFARM_LOG_DIR

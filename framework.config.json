@@ -1,0 +1,32 @@
+{
+  "$schema": "./node_modules/@igs/mobile-kit/framework.config.schema.json",
+  "repoName": "IGS Mobile Test Automation",
+  "productName": "IGS",
+  "runner": "webdriverio",
+  "masterPrompt": "WebdriverIO_Automation_Master_Prompt.md",
+  "utilitiesDir": "utilities",
+  "specDir": "test/specs",
+  "specPathPattern": "apps/<App>/test/specs/<feature>/",
+  "commands": {
+    "liveRunApp": "npx wdio run ./config/wdio.conf.ts --spec \"apps/<App>/test/specs/**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
+    "liveRunFeature": "npx wdio run ./config/wdio.conf.ts --spec \"<specPath>**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
+    "liveRunTest": "TC_GREP=\"[<TEST-ID>]\" npx wdio run ./config/wdio.conf.ts --spec <spec-file>",
+    "fetchJiraStory": "npx igs-fetch-jira-story"
+  },
+  "zephyrReference": "utilities/zephyr/README.md",
+  "extraTags": ["@smoke", "@P0", "@P1", "@P2"],
+  "testDataStrategyDoc": "audit/test-data-strategy.md",
+  "handoffTemplate": "templates/HANDOFF.md.template",
+  "defaultBranch": "main",
+  "exampleBf": {
+    "name": "executeSampleAppSignIn",
+    "file": "sampleAppSignIn.ts"
+  },
+  "exampleCommit": "feat(PROJ-12): TASK-BF add sign-in flow",
+  "apps": [
+    {
+      "name": "SampleApp",
+      "tag": "@SampleApp"
+    }
+  ]
+}

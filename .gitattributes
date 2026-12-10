@@ -1,0 +1,3 @@
+# LF everywhere, including Windows checkouts: shell scripts and shebang files break on CRLF,
+# and core.autocrlf leaves mixed endings that fail `prettier --check`.
+* text=auto eol=lf

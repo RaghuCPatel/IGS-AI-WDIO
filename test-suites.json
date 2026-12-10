@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/@igs/mobile-tooling/schemas/test-suites.schema.json",
+  "suites": ["Smoke", "Sanity", "Regression"],
+  "defaultSuite": "Regression",
+  "tests": []
+}

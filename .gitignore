@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+
+# Environment variables (contains sensitive credentials)
+.env
+
+# Build output
+dist/
+
+# Test reports
+allure-results/
+allure-report/
+.allure/
+# Run digests from `npm run report:analyze` and code-quality scorecards: regenerated per run.
+reports/
+
+# Logs
+log/
+logs/
+
+# macOS
+.DS_Store
+
+# Editor, except the tracked WebdriverIO MCP server config (tech-stack.md §7). `.vscode/*`, not
+# `.vscode/`: git cannot re-include a file whose parent folder is ignored.
+.vscode/*
+!.vscode/mcp.json
+
+# MCP context (local), except the tracked manifest contract. `.mcp-context/*`, not
+# `.mcp-context/`: git cannot re-include a file whose parent folder is ignored.
+.mcp-context/*
+!.mcp-context/bf-manifest-schema.json
+
+# Device Farm bundle and its run options (scripts/run-devicefarm.ts writes both per run)
+test_bundle.zip
+devicefarm-run.json
+
+# Shared-package usage data (agent token cost): the log, re-price backups and the lock are local
+# run data; only the price table is committed. `.igs-usage/*`, not `.igs-usage/`, so the
+# re-include works.
+.igs-usage/*
+!.igs-usage/rates.json
+
+# The impact map page (npm run impact-map) is built, never committed.
+/impact-map/
+
+# Self-healing run data (heal log, cache, element screenshots): local, never committed.
+.igs-healing/
+
+# Per-app run state, e.g. saved API tokens (secrets) from an API sign-in step: never committed.
+apps/*/.state/
+
+# Test-suite Excel working copy (npm run suites:export); test-suites.json is committed
+test-suites.xlsx
+~$test-suites.xlsx
+
+# Package build output and TypeScript build info (packages/*/dist is covered by dist/ above)
+*.tsbuildinfo
+screenshots/

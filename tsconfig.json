@@ -1,0 +1,13 @@
+{
+  "extends": "./node_modules/@igs/mobile-tooling/tsconfig/webdriverio-esm.json",
+  "compilerOptions": {
+    "types": [
+      "node",
+      "@wdio/globals/types",
+      "expect-webdriverio",
+      "@wdio/mocha-framework",
+      "@wdio/appium-service"
+    ]
+  },
+  "include": ["config/**/*.ts", "apps/**/*.ts", "utilities/**/*.ts", "scripts/**/*.ts"]
+}

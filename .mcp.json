@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "wdio-mcp": {
+      "command": "npx",
+      "args": ["-y", "@wdio/mcp@3.14.0"]
+    }
+  }
+}

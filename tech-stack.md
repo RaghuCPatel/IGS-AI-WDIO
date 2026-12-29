@@ -82,7 +82,7 @@ against the files on 2026-11-20.
 | Runs (`package.json`)               | `TC_SPEC=<spec> npm run test:local` · `npm run test:cloud` (`:parallel`, `:android`, `:ios`) · `npm run test:devicefarm:aws` · `npm run test:zephyr`                                                                  | `package.json`                                              |
 | After a run / what a branch affects | `npm run report:analyze` · `npm run allure:report` · `npm run impact-map:changed` (CI: §9 item 21)                                                                                                                    | `package.json`, `.github/workflows/ci.yml`                  |
 | Catalog                             | `utilities/config/testEnvironment.ts`: credential and PIN env-var keys and one profile (`validUser`, user key per platform); roles and environments empty until confirmed (§9 item 9)                                 | `utilities/config/testEnvironment.ts`, `.env` (git-ignored) |
-| Shared packages                     | `npm run build:packages` · `npm run typecheck:packages` · `npm run test:packages`; CI: `.github/workflows/packages-ci.yml` (Node 20 and 24). Rules: `packages/AGENTS.md`; versions and changes: `CHANGELOG.md`        | `packages/*`                                                |
+| Shared packages                     | `npm run build:packages` · `npm run typecheck:packages` · `npm run test:packages`; CI: `.github/workflows/packages-ci.yml` (Node 22 and 24). Rules: `packages/AGENTS.md`; versions and changes: `CHANGELOG.md`        | `packages/*`                                                |
 
 ---
 

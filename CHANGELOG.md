@@ -3,6 +3,11 @@
 All notable changes to this repo. The shared packages under `packages/` follow semver (a minor
 version for a breaking change while they are 0.x); bump the package's version with its change.
 
+## 2026-12-29 — Node 22 everywhere
+
+The packages already need Node 22; the root `package.json`, the packages CI (now Node 22 and 24, was
+20 and 24) and the docs still said 20. No code change, no package version change.
+
 ## 2026-12-29 — kit 0.38.0, wdio 0.17.3: skills, master prompt and audit match the new code
 
 The same follow-up as in the Playwright repo.

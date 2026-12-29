@@ -910,7 +910,7 @@ lessons in `kb/`, the framework walkthrough in `FRAMEWORK_GUIDE.md`, commands an
 - `.github/workflows/ci.yml` — the test project: `npx tsc --noEmit`, `npm run lint:pre-commit`,
   `npx sync-kit --check`, the audit gate, `npm run impact-map:check` (plus the changed-lines check)
   and `npm run suites:check`.
-- `.github/workflows/packages-ci.yml` — the shared packages on Node 20 and 24: build, typecheck,
+- `.github/workflows/packages-ci.yml` — the shared packages on Node 22 and 24: build, typecheck,
   test, `prettier --check`.
 
 ## Per story: what to run when

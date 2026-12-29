@@ -54,8 +54,8 @@ more times a failed test runs (mocha `retries`, 0 to 3; unset = 0). A retry runs
 `beforeEach` hooks again, not `before`; a test that passes on a retry is reported as flaky
 (`igs-analyze-run`), not as a pass, and Zephyr gets one execution with the last attempt's
 result. A spec that must not repeat (one that counts towards an account lockout) sets
-`this.retries(0)` in its `describe(function () { … })`. `import.meta.dirname` needs
-Node 20.11 or later. The app repo installs what the config runs on: `@wdio/cli`,
+`this.retries(0)` in its `describe(function () { … })`. The package needs
+Node 22 or later. The app repo installs what the config runs on: `@wdio/cli`,
 `@wdio/local-runner`, `@wdio/mocha-framework`, `@wdio/spec-reporter`, `@wdio/allure-reporter`,
 `@wdio/appium-service` and `appium` (with its drivers) for local runs, and
 `@wdio/browserstack-service` for cloud runs.

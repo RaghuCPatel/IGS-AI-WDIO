@@ -3,6 +3,12 @@
 All notable changes to this repo. The shared packages under `packages/` follow semver (a minor
 version for a breaking change while they are 0.x); bump the package's version with its change.
 
+## 2026-12-29 — tooling 0.21.2: a failed test-case fetch lets Node end by itself
+
+`igs-fetch-test-cases` called `process.exit(1)` straight after a failed Zephyr request, which can
+crash Node on Windows (0xC0000409, seen intermittently). It now sets `process.exitCode`, as
+`igs-fetch-jira-story` does. Same messages, same exit code 1; a test covers both failure paths.
+
 ## 2026-12-29 — brought up to mobile-common `a156fff` and capture-mobile `ba78ca6`
 
 core 0.20.2, wdio 0.17.2, tooling 0.21.1, kit 0.37.0, usage 0.2.2, healing 0.2.2.

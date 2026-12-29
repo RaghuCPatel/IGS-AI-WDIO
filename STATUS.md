@@ -10,6 +10,8 @@ browser or Device Farm run. Also tooling 0.21.2: a failed `igs-fetch-test-cases`
 itself. Branch `feat/mobile-common-update` on `RaghuCPatel/IGS-AI-WDIO`; CI result not checked yet.
 On this machine (Node 24.16) WebdriverIO's chromedriver unpack stops partway, so the 6 run-analysis
 tests in `packages/wdio` need `CHROMEDRIVER_PATH` set to a driver unzipped by hand (K6 again).
+Same day, kit 0.38.0 and wdio 0.17.3: skills, master prompt and audit brought in line with the new
+code, as in the Playwright repo (CHANGELOG.md); `npm run check:repo` now also runs at commit.
 
 ## State
 

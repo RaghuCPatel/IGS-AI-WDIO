@@ -66,8 +66,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["liveRunApp", "liveRunFeature", "liveRunTest"],
-      "description": "Operator/CI live-gate commands. Each must actually run in this repo.",
+      "description": "Operator/CI live-gate commands, and the repo's own static checks. Each must actually run in this repo.",
       "properties": {
+        "repoChecks": {
+          "type": "string",
+          "description": "Optional. The repo's own static checks (e.g. named waits, scenario data), e.g. `npm run check:repo`. Every skill that runs the static gates runs it too; unset = nothing extra. Since kit 0.38.0."
+        },
         "liveRunApp": {
           "type": "string",
           "description": "Whole app; token <App>."

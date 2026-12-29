@@ -1,6 +1,6 @@
 {
   "name": "@igs/mobile-wdio",
-  "version": "0.17.2",
+  "version": "0.17.3",
   "description": "WebdriverIO / Appium helpers shared by the mobile app repos: UICommands, hard and soft assertions, a Zephyr Scale reporter, platform detection, app reset, Allure screenshots.",
   "license": "UNLICENSED",
   "type": "module",

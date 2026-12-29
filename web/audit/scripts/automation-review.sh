@@ -183,6 +183,8 @@ scan_tag_casing() {
 # kept), so a "throw" or a brace in a comment does not count; a `/*` opens a comment only at the
 # start of a line or after a space or `;{}(),` (so a glob string like "apps/**/*.ts" does not).
 # A heuristic: strings are not parsed — a brace, `throw` or `//` in a string can skew the block.
+# The promise short forms `.catch(() => false)` and `.catch(() => { return false; })` are hits too,
+# with or without a parameter, also over several lines (reported at the line of the `false`).
 # POSIX awk only. $1 = severity  $2 = check id  $3 = message  $4 = files
 scan_catch_return_false() {
   local sev="$1" id="$2" msg="$3" flist="$4"
@@ -207,9 +209,21 @@ scan_catch_return_false() {
     }
     # Print the held hits of the catch block just ended, unless the block throws.
     function flush() { if (inCatch && !thrown) printf "%s", pend; pend = ""; inCatch = 0 }
-    FNR == 1 { flush(); inc = 0 }
+    # Print the short-form hits of the file just read (`txt`: its code, comments removed).
+    function shortForms(   rest, off, ln) {
+      rest = txt; off = 0
+      while (match(rest, /\.catch\([ \t\n]*(async[ \t\n]+)?(\([^()]*\)|[A-Za-z_$][A-Za-z0-9_$]*)[ \t\n]*=>[ \t\n]*(\{[ \t\n]*return[ \t]+)?false[^A-Za-z0-9_$]/)) {
+        ln = substr(txt, 1, off + RSTART + RLENGTH - 2)
+        ln = gsub(/\n/, "", ln) + 1
+        print file ":" ln ":" orig[ln]
+        off += RSTART + RLENGTH - 1
+        rest = substr(rest, RSTART + RLENGTH)
+      }
+    }
+    FNR == 1 { flush(); shortForms(); inc = 0; txt = ""; file = FILENAME }
     {
       code = strip($0)
+      txt = txt code "\n"; orig[FNR] = $0
       from = 1
       if (!inCatch && match(code, /(^|[^A-Za-z0-9_$.])catch[ \t]*(\([^)]*\))?[ \t]*\{/)) {
         # Count braces from the `catch` keyword, not the character the match starts on (in
@@ -228,7 +242,7 @@ scan_catch_return_false() {
       if (substr(code, from, i - from + 1) ~ /(^|[^A-Za-z0-9_$.])throw([^A-Za-z0-9_$]|$)/) thrown = 1
       if (closed) flush()
     }
-    END { flush() }' 2>/dev/null || true)"
+    END { flush(); shortForms() }' 2>/dev/null || true)"
 }
 
 # helper: print the hits a check found (minus `audit-allow` suppressions) and count it.

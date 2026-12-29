@@ -123,6 +123,9 @@ function validateConfig(cfg) {
   if (cfg.commands?.liveRunFeature && !cfg.commands.liveRunFeature.includes("<specPath>")) {
     errs.push("commands.liveRunFeature must contain <specPath>");
   }
+  if (cfg.commands?.repoChecks !== undefined && typeof cfg.commands.repoChecks !== "string") {
+    errs.push("commands.repoChecks must be a string (a command)");
+  }
   if (!/^execute[A-Z]/.test(cfg.exampleBf?.name ?? ""))
     errs.push("exampleBf.name must start with execute");
   if (!/\.ts$/.test(cfg.exampleBf?.file ?? "")) errs.push("exampleBf.file must end in .ts");
@@ -160,6 +163,8 @@ function context(cfg) {
     mobile: (cfg.platform ?? "mobile") === "mobile",
     web: cfg.platform === "web",
     hasPathOverrides: overrides.length > 0,
+    // The repo's own static checks (commands.repoChecks), run by every skill that runs the gates.
+    hasRepoChecks: typeof cfg.commands?.repoChecks === "string" && cfg.commands.repoChecks !== "",
     commands: {
       fetchJiraStory: `npx tsx ${cfg.utilitiesDir}/tools/fetch-jira-story.ts`,
       ...cfg.commands,

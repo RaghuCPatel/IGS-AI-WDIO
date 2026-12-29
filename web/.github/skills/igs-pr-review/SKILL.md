@@ -19,7 +19,7 @@ Commands and boundaries resolve in `tech-stack.md`. Rules: `AGENTS.md`, `Webdriv
 
 1. Gather all changes on the branch/PR (staged and unstaged).
 2. Load the rules for the changed paths: `AGENTS.md` always, plus any nested per-app rules.
-3. Re-run the **static gate** yourself — do not trust a report: `npx tsc --noEmit`, `npm run lint`, `bash audit/scripts/automation-review.sh changed`. **Exception, story branches only:** if the latest Planner log **Gates** cell in the story's `story.md` says `green @ <commit>`, that commit is `git rev-parse --short HEAD`, and the tree is clean, cite it instead — a session other than the author ran it on this exact code. `igs-close-story` re-runs the gates before merge regardless. Read the output at the reported lines before recording a finding.
+3. Re-run the **static gate** yourself — do not trust a report: `npx tsc --noEmit`, `npm run lint`, `bash audit/scripts/automation-review.sh changed`, `npm --prefix .. run check:waits`. **Exception, story branches only:** if the latest Planner log **Gates** cell in the story's `story.md` says `green @ <commit>`, that commit is `git rev-parse --short HEAD`, and the tree is clean, cite it instead — a session other than the author ran it on this exact code. `igs-close-story` re-runs the gates before merge regardless. Read the output at the reported lines before recording a finding.
 4. Verify conformance, specifically:
    - **Layer integrity** — spec imports BFs + `assertCommands` only (no Page Object import, no `$()`/`$$()`/`.click()`/`.setValue()`); BF calls POs; PO uses `UICommands.generic*()`.
    - **No False Pass** — BF Output carries actual UI values + `message`, never bare `{ success }`; assertions check **actual values**, not `String(result.success)`.

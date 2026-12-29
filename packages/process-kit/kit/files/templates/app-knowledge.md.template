@@ -147,3 +147,13 @@ app. Each row says what to check; move it to 5.1–5.3 once confirmed, or delete
 | Claim | Where it came from | How to check |
 | ----- | ------------------ | ------------ |
 | <e.g. toast text is prefixed with "Success" / "Error"> | <the web app of the same product> | <capture a toast on qa> |
+
+### 5.5 Named waits, budgets and repo checks
+
+<!-- Where this repo keeps its named waits and test budgets, and what its own checks fail on.
+The author, heal and review skills read it. The code is the source: name the file, don't copy
+values. Shared tiers only and no own checks: "_None: the shared wait tiers only._" -->
+
+| Fact | Status | Source |
+| ---- | ------ | ------ |
+| <e.g. waits longer than the shared tiers: `APP_WAITS.<name>`> | confirmed | <the file> |

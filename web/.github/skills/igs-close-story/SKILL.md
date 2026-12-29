@@ -30,6 +30,7 @@ Always run them here, even when the Planner log records a green run on this comm
 - `npx tsc --noEmit`
 - `npm run lint`
 - `bash audit/scripts/automation-review.sh all` (or `changed` scoped to the story's files) → `REVIEW_RESULT: PASS`
+- `npm --prefix .. run check:waits` → pass
 - `npx igs-validate-manifest <App>` for each app whose `manifest.yaml` the branch touched → `1/1 manifests valid`. Run it on `origin/main` too (after `git fetch origin`; a temporary worktree, or `git show origin/main:apps/<App>/manifest.yaml` into a scratch copy): a manifest already invalid there is **reported, not a FAIL**; a manifest the branch made invalid is a **FAIL** (forward-only). `sync-manifest` alone cannot show it: it reads the entries line by line.
 
 Record pass/fail per command with the tail of any failure. **For typecheck/lint, compare against the known pre-existing baseline — report deltas, not absolutes** (the repo carries legacy debt).

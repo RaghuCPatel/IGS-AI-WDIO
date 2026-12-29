@@ -3,6 +3,20 @@
 All notable changes to this repo. The shared packages under `packages/` follow semver (a minor
 version for a breaking change while they are 0.x); bump the package's version with its change.
 
+## 2026-12-29 — kit 0.38.0, wdio 0.17.3: skills, master prompt and audit match the new code
+
+The same follow-up as in the Playwright repo.
+
+- **Audit C2.1 also blocks the short forms** `.catch(() => false)` and `.catch(() => { return false; })`.
+  Use `genericIsDisplayedWithin`, which is `false` on a timeout only.
+- New optional `commands.repoChecks`: every skill that runs the static gates also runs the repo's own
+  checks. Here `npm run check:repo` (named waits, scenario data, priorities), now also in the
+  pre-commit hook; before, only CI ran them.
+- `check:waits` also covers `web/`; the web sample's two waits are now named.
+- `app-knowledge.md` has a new §5.5 for the repo's named waits, budgets and checks.
+- The master prompt's examples use named waits, as its own rule R21 asks.
+- `genericSwitchToWindow` waits for the `standard` tier by default (10 s, as before).
+
 ## 2026-12-29 — tooling 0.21.2: a failed test-case fetch lets Node end by itself
 
 `igs-fetch-test-cases` called `process.exit(1)` straight after a failed Zephyr request, which can

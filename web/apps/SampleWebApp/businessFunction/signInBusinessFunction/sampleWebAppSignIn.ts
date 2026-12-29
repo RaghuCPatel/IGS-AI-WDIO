@@ -1,4 +1,6 @@
 // apps/SampleWebApp/businessFunction/signInBusinessFunction/sampleWebAppSignIn.ts
+import { waitTimeout } from "@igs/mobile-core/timeouts";
+
 import signInPage from "../../pageObjects/signIn/SignInPage";
 
 export type SampleWebAppSignInInput = {
@@ -21,14 +23,14 @@ export type SampleWebAppSignInOutput = {
 export async function executeSampleWebAppSignIn(
   input: SampleWebAppSignInInput,
 ): Promise<SampleWebAppSignInOutput> {
-  await signInPage.waitForSignInPage(15000);
+  await signInPage.waitForSignInPage(waitTimeout("extended"));
   const headingBefore = await signInPage.getHeading();
 
   if (input.email !== "") await signInPage.fillEmail(input.email);
   if (input.password !== "") await signInPage.fillPassword(input.password);
   await signInPage.clickSignIn();
 
-  const errorBanner = await signInPage.readErrorBanner(10000);
+  const errorBanner = await signInPage.readErrorBanner(waitTimeout("standard"));
   const message = errorBanner === "" ? "No sign-in error shown" : `Not signed in: ${errorBanner}`;
 
   return { headingBefore, errorBanner, message };

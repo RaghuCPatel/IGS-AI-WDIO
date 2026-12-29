@@ -171,7 +171,7 @@ merge; AGENTS.md → Git)
 | R12 | **No `.only`**                    | NEVER commit `it.only` / `describe.only`. Use `TC_GREP` / `TC_SPEC` for isolated runs. (Audit C12.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | YES                |
 | R13 | **No Tautological Asserts**       | Never assert a constant against itself. Assert actual BF output. (Audit C1.2 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | YES                |
 | R14 | **No success-flag asserts**       | Never assert `String(result.success)`. BFs must return actual UI values (toast text, field text). (Audit C1.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                            | YES                |
-| R15 | **No `success: false` returns**   | BFs must NOT return `{ success: false }` in catch blocks, and no `catch { return false }` anywhere. Let errors propagate with stack traces. (Audit C2.2 and C2.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                         | YES                |
+| R15 | **No `success: false` returns**   | BFs must NOT return `{ success: false }` in catch blocks, and no `catch { return false }` or `.catch(() => false)` anywhere. Let errors propagate with stack traces. (Audit C2.2 and C2.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                         | YES                |
 | R16 | **No session/auth commits**       | Never commit a file that holds a logged-in session state (a saved session, a token store, an app-data snapshot). Whether the repo keeps sessions at all is its own decision (`audit/AuthHandling.md` where the repo has one); until it chooses one, every test signs in through the app.                                                                                                                                                                                                                                                                                                                                                         | YES                |
 | R17 | **Function Documentation Header** | Every new Page Object or Business Function method/function MUST have a JSDoc block directly above it: a one-line description, `@author`, `@created` (`YYYY-MM-DD`), and one `@param` per parameter (WDIO Page Objects/Business Functions take no `page` param — WDIO's `browser`/`$`/`$$` are ambient globals, so skip that line). See the template below. `@author` is a person, never a model (where the name comes from: below the template). (Header shape enforced by review; a model name in `@author` is blocked by `automation-review.sh` C13.6.)                                                                                                                                      | YES                |
 | R18 | **One step per manual step**      | Every action and check in an `it()` is inside `step("Step n — <manual step title>", …)` from `@wdio/allure-reporter`, or `step("Steps a–b — <titles>", …)` when one Business Function call covers several manual steps. Titles are copied from the manual case's `### Step n — …` headings. A `beforeEach` precondition is not a manual step. See §7.3.1. (Review C10.2; the run analyzer reports `NO_MANUAL_STEP`.)                                                                                                                                                            | YES                |
@@ -553,6 +553,8 @@ adjust the `../` count to the real folder depth.
 
 ```typescript
 // apps/<App>/pageObjects/contactForm/ExampleDatabaseContactFormPage.ts
+import { waitTimeout } from "@igs/mobile-core/timeouts";
+
 import { getPlatform } from "../../../../utilities/utils/PlatformHelper";
 import { UICommands } from "../../../../utilities/web/uiCommands";
 
@@ -645,7 +647,7 @@ export class ExampleDatabaseContactFormPage {
    * @param timeout - Longest wait for the alert, in ms
    * @returns the alert's text, trimmed
    */
-  async getAlertMessage(timeout = 15000): Promise<string> {
+  async getAlertMessage(timeout = waitTimeout("extended")): Promise<string> {
     await UICommands.genericWaitForDisplayed(this.alertLocator, timeout, "Wait for alert");
     return (await this.alertLocator.getText()).trim();
   }
@@ -816,7 +818,7 @@ async selectModule(moduleName: string): Promise<void> {
  */
 async selectModuleAndGetTitle(moduleName: string): Promise<string> {
   await UICommands.genericClick(this.moduleTab(moduleName), `Select module: ${moduleName}`);
-  await UICommands.genericWaitForDisplayed(this.screenTitle, 10000, `Wait for ${moduleName} screen`);
+  await UICommands.genericWaitForDisplayed(this.screenTitle, waitTimeout("standard"), `Wait for ${moduleName} screen`);
   return (await UICommands.genericGetText(this.screenTitle, "Read the screen title")).trim();
 }
 
@@ -1098,7 +1100,7 @@ step for what it is ("Enter the PIN") so a reader sees it was masked on purpose.
 
 **Never `driver.pause()` for a loader** — use `genericWaitForLoaderGone`. Use
 `genericIsDisplayedWithin` for an optional dialog or the §10.2 concurrent alert check, never a
-`try { … } catch { return false }` (audit C2.1 blocks that). A catch that returns `false` only for
+`try { … } catch { return false }` or `.catch(() => false)` (audit C2.1 blocks both). A catch that returns `false` only for
 the one expected timeout and rethrows everything else is not a swallow — the gate skips a catch
 block that throws — but `genericIsDisplayedWithin` already does that.
 
@@ -1134,7 +1136,7 @@ a real gate (form load, drawer open) rather than relying on the implicit default
 ```typescript
 // ✅ CORRECT
 async fillContactForm(firstName: string, lastName: string): Promise<void> {
-  await UICommands.genericWaitForDisplayed(this.firstNameInput, 10000, 'Wait for Contact Form to load');
+  await UICommands.genericWaitForDisplayed(this.firstNameInput, waitTimeout("standard"), 'Wait for Contact Form to load');
   await UICommands.genericSetValue(this.firstNameInput, firstName, 'Fill first name');
   await UICommands.genericSetValue(this.lastNameInput, lastName, 'Fill last name');
   await UICommands.genericClick(this.saveButton, 'Click save');
@@ -1142,11 +1144,11 @@ async fillContactForm(firstName: string, lastName: string): Promise<void> {
 
 // ❌ WRONG — redundant repeated waits, slows execution
 async fillContactForm(firstName: string, lastName: string): Promise<void> {
-  await UICommands.genericWaitForDisplayed(this.firstNameInput, 10000, 'Wait for first name');
+  await UICommands.genericWaitForDisplayed(this.firstNameInput, waitTimeout("standard"), 'Wait for first name');
   await UICommands.genericSetValue(this.firstNameInput, firstName, 'Fill first name');
-  await UICommands.genericWaitForDisplayed(this.lastNameInput, 10000, 'Wait for last name');
+  await UICommands.genericWaitForDisplayed(this.lastNameInput, waitTimeout("standard"), 'Wait for last name');
   await UICommands.genericSetValue(this.lastNameInput, lastName, 'Fill last name');
-  await UICommands.genericWaitForDisplayed(this.saveButton, 10000, 'Wait for save');
+  await UICommands.genericWaitForDisplayed(this.saveButton, waitTimeout("standard"), 'Wait for save');
   await UICommands.genericClick(this.saveButton, 'Click save');
 }
 ```
@@ -1315,7 +1317,7 @@ get alertLocator() {
  * @param timeout - Longest wait for the alert, in ms
  * @returns the alert's text, trimmed
  */
-async getAlertMessage(timeout = 15000): Promise<string> {
+async getAlertMessage(timeout = waitTimeout("extended")): Promise<string> {
   await UICommands.genericWaitForDisplayed(this.alertLocator, timeout, 'Wait for alert');
   return (await this.alertLocator.getText()).trim();
 }
@@ -1325,7 +1327,7 @@ async getAlertMessage(timeout = 15000): Promise<string> {
 
 ```typescript
 await VisitsPage.clickSaveButton();
-const message = await VisitsPage.getAlertMessage(15000);
+const message = await VisitsPage.getAlertMessage(waitTimeout("extended"));
 return { message, timestamp: new Date().toISOString() }; // the test asserts on `message`
 ```
 
@@ -1351,7 +1353,7 @@ whole `Promise.all`), then read the one that is shown:
  * @created 2026-09-18
  * @param timeout - Longest wait for either message, in ms
  */
-async getSaveOutcome(timeout = 5000): Promise<string> {
+async getSaveOutcome(timeout = waitTimeout("short")): Promise<string> {
   const [success, duplicate] = await Promise.all([
     UICommands.genericIsDisplayedWithin(this.successMessage, timeout, "Success message shown?"),
     UICommands.genericIsDisplayedWithin(this.duplicateError, timeout, "Duplicate error shown?"),
@@ -1688,6 +1690,7 @@ still required — it is what `TC_GREP` can select on and what the audit's tag c
 
 ### Resilience
 
+- [ ] Every wait and test budget is named, never a number of milliseconds (R21)
 - [ ] Result/alert detection has a platform-keyed locator (Section 7.1) and a single bounded wait (Section 10.2) — never sequential unbounded waits
 - [ ] Two possible outcomes are checked with `genericIsDisplayedWithin`, not getters that throw (Section 10)
 - [ ] BF `execute*` functions let errors propagate (no try/catch returning error output as a fake success)
@@ -1708,7 +1711,7 @@ still required — it is what `TC_GREP` can select on and what the audit's tag c
 - [ ] No `String(result.success)` assertions (C1.1)
 - [ ] No tautological assertions (C1.2)
 - [ ] Self-healing mode `heal` never committed — `off`, or `suggest` once approved (C1.6)
-- [ ] No `catch { return false }` swallowing failures (C2.1; a catch block that also throws is not
+- [ ] No `catch { return false }` or `.catch(() => false)` swallowing failures (C2.1; a catch block that also throws is not
       counted). A sanctioned exception carries
       `audit-allow: C2.1 — <reason>` on the `return false` line
 - [ ] No BF returning `{ success: false }` in catch blocks (C2.2)
@@ -1876,7 +1879,7 @@ Standard TypeScript hygiene, unaffected by framework choice:
 await browser.pause(3000);
 
 // ✅ CORRECT — element-based wait, through UICommands (in a Page Object)
-await UICommands.genericWaitForDisplayed(this.saveButton, 10000, "Wait for Save");
+await UICommands.genericWaitForDisplayed(this.saveButton, waitTimeout("standard"), "Wait for Save");
 ```
 
 `waitForClickable()` works only in web views: on a native screen WDIO throws "The

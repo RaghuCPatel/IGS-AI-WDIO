@@ -2,7 +2,7 @@
 // Waits by name only (IGS review AR-165, AR165-018; utilities/config/waits.ts).
 //
 //   node scripts/check-waits.mjs   (npm run check:waits, a PR check) fails on a wait of 1 s or more
-//   written as a number of milliseconds in a .ts file under apps/ or utilities/:
+//   written as a number of milliseconds in a .ts file under apps/ or utilities/, in web/ too:
 //     - `timeout: 15000`, `timeoutMs = 15000`, `input.timeoutMs ?? 15000`, `waitMs: 15000`
 //     - a wait constant: `const ERROR_WAIT_MS = 2000` (a name with WAIT or TIMEOUT)
 //     - a number passed to a wait or read method: `waitForShown(15000)`, `isShownWithin(2000)`,
@@ -41,7 +41,10 @@ const CHECKS = [
 
 const files = execFileSync(
   "git",
-  ["ls-files", "--cached", "--others", "--exclude-standard", "--", "apps", "utilities"],
+  [
+    ...["ls-files", "--cached", "--others", "--exclude-standard", "--"],
+    ...["apps", "utilities", "web/apps", "web/utilities"],
+  ],
   { cwd: root, encoding: "utf8" },
 )
   .split("\n")

@@ -206,6 +206,37 @@ test("webdriverio: C2.1 blocks return false inside a catch block, naming file:li
   assert.match(block, /SavePage\.ts:12:/);
 });
 
+// C2.1: the promise short forms hide the same failures as a catch block that returns false.
+test("webdriverio: C2.1 blocks .catch(() => false), also over several lines", () => {
+  const { dir } = makeRepo("webdriverio");
+  write(
+    dir,
+    "apps/X/pageObjects/Banner.ts",
+    [
+      "export const a = (w: Promise<void>) => w.then(() => true).catch(() => false);",
+      "export const b = (w: Promise<void>) =>",
+      "  w.then(() => true).catch(",
+      "    (error: unknown) => false,",
+      "  );",
+      "export const c = (w: Promise<boolean>) => w.catch(async e => { return false; });",
+      "// never .catch(() => false)",
+      "export const d = (w: Promise<void>) => w.catch(() => falseValue);",
+      "export const e = (w: Promise<boolean>) => w.catch(rethrowUnlessTimeout);",
+      "export const f = (w: Promise<boolean>) => w.catch(() => false); // audit-allow: C2.1 — why",
+      "",
+    ].join("\n"),
+  );
+  write(dir, "apps/X/pageObjects/Next.ts", "export const g = 1;\n");
+  const r = gate(dir);
+  assert.equal(r.status, 1, r.out);
+  const block = checkBlock(r.out, "C2.1");
+  assert.deepEqual(
+    [...block.matchAll(/(\w+\.ts):(\d+):/g)].map((m) => `${m[1]}:${m[2]}`),
+    ["Banner.ts:1", "Banner.ts:4", "Banner.ts:6"],
+    r.out,
+  );
+});
+
 test("webdriverio: C2.1 ignores return false outside a catch, and rethrowing catches", () => {
   const { dir } = makeRepo("webdriverio");
   write(

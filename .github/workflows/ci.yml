@@ -61,7 +61,7 @@ jobs:
           fi
 
       - name: Repo gates (named waits, scenario data, priorities)
-        run: npm run check:waits && npm run check:scenario-data && npm run check:priorities
+        run: npm run check:repo
 
       - name: Impact map — conventions
         run: npm run impact-map:check

@@ -67,12 +67,13 @@
     "web:sync-kit:check": "cd web && sync-kit --check",
     "check:waits": "node scripts/check-waits.mjs",
     "check:scenario-data": "node scripts/check-scenario-data.mjs",
-    "check:priorities": "node scripts/check-priorities.mjs"
+    "check:priorities": "node scripts/check-priorities.mjs",
+    "check:repo": "npm run check:waits && npm run check:scenario-data && npm run check:priorities"
   },
   "devDependencies": {
     "@eslint/config-helpers": "^0.5.5",
     "@eslint/js": "^9.39.4",
-    "@igs/mobile-kit": "0.37.0",
+    "@igs/mobile-kit": "0.38.0",
     "@igs/mobile-tooling": "0.21.2",
     "@igs/mobile-usage": "0.2.2",
     "@types/node": "^25.0.0",
@@ -111,7 +112,7 @@
     "@anthropic-ai/sdk": "^0.132.1",
     "@igs/mobile-core": "0.20.2",
     "@igs/mobile-healing": "0.2.2",
-    "@igs/mobile-wdio": "0.17.2"
+    "@igs/mobile-wdio": "0.17.3"
   },
   "overrides": {
     "exceljs": {

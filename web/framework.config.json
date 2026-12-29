@@ -9,6 +9,7 @@
   "specDir": "test/specs",
   "specPathPattern": "apps/<App>/test/specs/<feature>/",
   "commands": {
+    "repoChecks": "npm --prefix .. run check:waits",
     "liveRunApp": "npx wdio run ./config/wdio.conf.ts --spec \"apps/<App>/test/specs/**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
     "liveRunFeature": "npx wdio run ./config/wdio.conf.ts --spec \"<specPath>**/*.spec.ts\" --mochaOpts.grep \"@<App>\"",
     "liveRunTest": "TC_GREP=\"[<TEST-ID>]\" npx wdio run ./config/wdio.conf.ts --spec <spec-file>",

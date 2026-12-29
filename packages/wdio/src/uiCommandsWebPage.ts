@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
+import { waitTimeout } from "@igs/mobile-core/timeouts";
 import { browser } from "@wdio/globals";
 
 import { UICommandsActions } from "./uiCommandsActions";
@@ -20,7 +21,7 @@ import {
 export type WindowMatch = {
   title?: string | RegExp;
   url?: string | RegExp;
-  /** How long to wait for the window to open, in ms (default 10000). */
+  /** How long to wait for the window to open, in ms (default: the `standard` wait tier, 10 s). */
   timeout?: number;
 };
 
@@ -146,10 +147,10 @@ export class UICommandsWebPage extends UICommandsActions {
 
   /**
    * Switch to the browser window / tab whose title or URL matches (exact string or RegExp),
-   * waiting up to `match.timeout` (default 10 s) for it to open. Throws when none matches.
+   * waiting up to `match.timeout` (default: the `standard` wait tier, 10 s) for it to open. Throws when none matches.
    */
   static async genericSwitchToWindow(match: WindowMatch, description?: string): Promise<void> {
-    const { title, url, timeout = 10000 } = match;
+    const { title, url, timeout = waitTimeout("standard") } = match;
     if (title === undefined && url === undefined) {
       throw new Error("genericSwitchToWindow: give a title or a url to match");
     }

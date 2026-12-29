@@ -60,6 +60,9 @@ jobs:
             bash audit/scripts/automation-review.sh all
           fi
 
+      - name: Repo gates (named waits, scenario data, priorities)
+        run: npm run check:repo
+
       - name: Impact map — conventions
         run: npm run impact-map:check
 

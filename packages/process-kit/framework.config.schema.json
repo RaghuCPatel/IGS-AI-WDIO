@@ -66,8 +66,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["liveRunApp", "liveRunFeature", "liveRunTest"],
-      "description": "Operator/CI live-gate commands. Each must actually run in this repo.",
+      "description": "Operator/CI live-gate commands, and the repo's own static checks. Each must actually run in this repo.",
       "properties": {
+        "repoChecks": {
+          "type": "string",
+          "description": "Optional. The repo's own static checks (e.g. named waits, scenario data), e.g. `npm run check:repo`. Every skill that runs the static gates runs it too; unset = nothing extra. Since kit 0.38.0."
+        },
         "liveRunApp": {
           "type": "string",
           "description": "Whole app; token <App>."
@@ -122,7 +126,7 @@
     "audit": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Audit rationale settings. All optional; defaults shown.",
+      "description": "Audit settings. All optional; defaults shown.",
       "properties": {
         "rationaleDir": {
           "type": "string",
@@ -131,6 +135,11 @@
         "rationaleNote": {
           "type": "string",
           "description": "Text appended after the rationale heading. Default \"\"."
+        },
+        "sessionStateGlob": {
+          "type": "string",
+          "pattern": "^[^'\"]*$",
+          "description": "C5.5: an extended regular expression (grep -E) matched against repo-relative paths; a staged or new file it matches blocks the gate (session state, saved tokens: never commit them), e.g. \"(^|/)\\\\.state/\". Default \"\": C5.5 is skipped (reported as unchecked, not as a pass)."
         }
       }
     },

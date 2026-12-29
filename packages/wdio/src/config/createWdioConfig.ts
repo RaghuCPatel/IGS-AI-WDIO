@@ -14,31 +14,27 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { log } from "@igs/mobile-core/log";
+import { configureWaitTimeouts, type WaitTier } from "@igs/mobile-core/timeouts";
 import allureReporter from "@wdio/allure-reporter";
-import { SoftAssertionService } from "expect-webdriverio";
 
 import type { Platform } from "../platform";
+import { registerWdioLogContext, setWdioLogTest } from "../logContext";
 import { attachBrowserScreenshot } from "../screenshots";
+import { RetrySafeSoftAssertionService } from "../softAssertions";
 import { ZephyrReporter } from "../zephyrReporter";
-
 import { createConsoleCapture } from "./consoleCapture";
 import {
-  detectAndroidDevices,
-  detectIosDevices,
   resolvePlatform,
   runCommand,
   type CommandRunner,
   type DetectedDevice,
   type PlatformSelection,
 } from "./devices";
-import {
-  dealRoundRobin,
-  extractTests,
-  findSpecFiles,
-  grepForTokens,
-  splitEvenly,
-  userGrep,
-} from "./testSplit";
+import { userGrep } from "./testSplit";
+
+import { activeSpecFiles, cliValue, cloudTargets, localTargets, plan } from "./runPlan";
+
+// Split for size (AR165-029): which devices run which specs and tests is in runPlan.ts.
 
 /** Options for {@link createWdioConfig}. Every field is required: each app repo states its own. */
 export type WdioConfigOptions = {
@@ -72,6 +68,21 @@ export type WdioConfigOptions = {
      */
     freeStaleAppiumPort: boolean;
   };
+  /**
+   * Named wait limits (`@igs/mobile-core/timeouts`) in ms, e.g. `{ long: 45000 }` for a slower
+   * device. Tiers not given keep their default (short 5 s, standard 10 s, extended 15 s, slow 20 s,
+   * long 30 s). Applied in every worker, since each one loads the config. A timeout passed to a call
+   * still wins. Unset = the defaults, as before. Since 0.15.0.
+   */
+  waitTimeouts?: Partial<Record<WaitTier, number>>;
+  /**
+   * How many more times a failed test runs (mocha `retries`): 0 to 3. Each attempt runs the
+   * `beforeEach` hooks again, not `before`. A test that passes on a retry is reported apart, as
+   * flaky (`igs-analyze-run`), never as a plain pass; Zephyr gets one execution with the last
+   * attempt's result. A spec that must not repeat (e.g. one that counts towards an account
+   * lockout) sets `this.retries(0)` in its `describe`. Unset = 0, no retries, as before. Since 0.16.0.
+   */
+  retries?: number;
 };
 
 /** Where the factory reads its inputs; the defaults are the real process. Tests pass fakes. */
@@ -85,14 +96,14 @@ export type WdioRunContext = {
 };
 
 /** One target of the run: its capabilities plus what the report shows for it. */
-type Target = {
+export type Target = {
   capabilities: WebdriverIO.Capabilities;
   platform: Platform;
   label: { model: string; udid: string; version: string };
 };
 
 /** What the launcher decided, handed to every worker through {@link PLAN_ENV}. */
-type RunPlan = {
+export type RunPlan = {
   targets: Target[];
   /** Mocha grep per target index (`null` = no grep of its own). */
   grep: (string | null)[];
@@ -103,19 +114,6 @@ type RunPlan = {
 export const PLAN_ENV = "IGS_WDIO_RUN_PLAN";
 
 const BROWSERSTACK = { hostname: "hub.browserstack.com", port: 443, path: "/wd/hub" } as const;
-
-const platformOf = (caps: WebdriverIO.Capabilities): Platform =>
-  String((caps as { platformName?: string }).platformName ?? "").toLowerCase() === "ios"
-    ? "ios"
-    : "android";
-
-/** Value of a `--name value` or `--name=value` CLI flag, if present. */
-export function cliValue(argv: string[], name: string): string | undefined {
-  const index = argv.indexOf(name);
-  if (index >= 0) return argv[index + 1];
-  const joined = argv.find((arg) => arg.startsWith(`${name}=`));
-  return joined === undefined ? undefined : joined.slice(name.length + 1);
-}
 
 function requireOptions(options: WdioConfigOptions): void {
   const missing = [
@@ -142,166 +140,6 @@ function requireOptions(options: WdioConfigOptions): void {
   }
 }
 
-/**
- * The spec files this run covers: TC_SPEC (relative to `rootDir`), else a CLI `--spec` file
- * (relative to the working directory, as WDIO resolves it), else the glob.
- */
-function activeSpecFiles(options: WdioConfigOptions, ctx: WdioRunContext): string[] {
-  if (ctx.env.TC_SPEC) return [path.resolve(options.rootDir, ctx.env.TC_SPEC)];
-  const cli = cliValue(ctx.argv, "--spec");
-  if (cli && !/[*?]/.test(cli)) {
-    const file = path.resolve(ctx.cwd, cli);
-    if (fs.existsSync(file)) return [file];
-  }
-  return findSpecFiles(options.rootDir, options.specs);
-}
-
-function localTargets(
-  options: WdioConfigOptions,
-  selection: PlatformSelection,
-  ctx: WdioRunContext,
-): Target[] {
-  const devices = [
-    ...(selection !== "ios" ? detectAndroidDevices(ctx.run, ctx.env) : []),
-    ...(selection !== "android" ? detectIosDevices(ctx.run, ctx.env) : []),
-  ];
-  return devices.map((device) => {
-    const build =
-      device.platform === "ios" ? options.capabilities.ios : options.capabilities.android;
-    return {
-      // One session at a time per physical device: with several specs on one device, WDIO
-      // would otherwise start the next spec on it while the first is still running.
-      capabilities: {
-        ...build(device),
-        platformName: device.platform === "ios" ? "iOS" : "Android",
-        "wdio:maxInstances": 1,
-      } as WebdriverIO.Capabilities,
-      platform: device.platform,
-      label: { model: device.model, udid: device.udid, version: device.version },
-    };
-  });
-}
-
-function cloudTargets(options: WdioConfigOptions, selection: PlatformSelection): Target[] {
-  const chosen = options.capabilities.cloud.filter(
-    (caps) => selection === "both" || platformOf(caps) === selection,
-  );
-  if (chosen.length === 0) {
-    throw new Error(`createWdioConfig: no BrowserStack capability for PLATFORM=${selection}`);
-  }
-  return chosen.map((caps) => {
-    const c = caps as Record<string, unknown>;
-    const device = String(c["appium:deviceName"] ?? "unnamed device");
-    if (!c["appium:app"]) {
-      throw new Error(
-        `createWdioConfig: BrowserStack capability "${device}" has no appium:app — set the app URL before a cloud run`,
-      );
-    }
-    return {
-      capabilities: caps,
-      platform: platformOf(caps),
-      label: {
-        model: device,
-        udid: "BrowserStack",
-        version: String(c["appium:platformVersion"] ?? ""),
-      },
-    };
-  });
-}
-
-/** What {@link plan} needs to know about the run. */
-type PlanInput = {
-  targets: Target[];
-  specFiles: string[];
-  parallel: boolean;
-  cloud: boolean;
-  testId: RegExp;
-  /** TC_GREP as a mocha grep. */
-  filter: string | undefined;
-  /** A CLI `--mochaOpts.grep` was given (WDIO applies it over every worker's grep). */
-  cliGrep: boolean;
-};
-
-/**
- * Decide which target runs what. Every target runs every spec unless all of these hold: PARALLEL,
- * a local run (BrowserStack devices are a coverage matrix: each runs everything), more than one
- * target, and no CLI `--mochaOpts.grep` (WDIO would replace each worker's grep with it). Then,
- * with several spec files, each platform's devices share the files round-robin (each file runs
- * once per platform); with one spec file, each platform's devices share its tests evenly through
- * mocha grep. A device left with nothing to run is not started.
- */
-function plan(input: PlanInput): RunPlan {
-  const { targets, specFiles } = input;
-  const none: RunPlan = { targets, grep: targets.map(() => null), specFiles };
-  if (!input.parallel || targets.length <= 1 || specFiles.length === 0) return none;
-  if (input.cloud) {
-    log.info("BrowserStack: every device runs every spec (a device matrix is never split)");
-    return none;
-  }
-  if (input.cliGrep) {
-    log.warn(
-      "--mochaOpts.grep replaces each device's grep, so work is not split; use TC_GREP to filter and split",
-    );
-    return none;
-  }
-
-  const byPlatform = (["android", "ios"] as const)
-    .map((platform) => targets.filter((t) => t.platform === platform))
-    .filter((group) => group.length > 0);
-  const kept: Target[] = [];
-  const grep: (string | null)[] = [];
-
-  if (specFiles.length > 1) {
-    for (const group of byPlatform) {
-      dealRoundRobin(specFiles, group.length).forEach((files, i) => {
-        if (files.length === 0) return;
-        kept.push({
-          ...group[i],
-          capabilities: {
-            ...group[i].capabilities,
-            "wdio:specs": files,
-          } as WebdriverIO.Capabilities,
-        });
-        grep.push(null);
-      });
-    }
-    return { targets: kept, grep, specFiles };
-  }
-
-  const all = extractTests(fs.readFileSync(specFiles[0], "utf8"), input.testId);
-  // An invalid filter isn't fatal here: mocha reports it when it applies the grep.
-  const filterRegex = (() => {
-    try {
-      return input.filter ? new RegExp(input.filter) : undefined;
-    } catch {
-      return undefined;
-    }
-  })();
-  // TC_GREP is matched against the whole title, as mocha would; each device's grep then names
-  // only the chosen tests.
-  const tests = filterRegex ? all.filter((t) => filterRegex.test(t.title)) : all;
-  if (tests.length === 0) {
-    log.warn(
-      `No tests to split in ${path.basename(specFiles[0])}; every device runs the whole spec`,
-    );
-    return none;
-  }
-  const untagged = tests.filter((t) => !t.tagged).length;
-  if (untagged > 0) {
-    log.warn(
-      `${untagged} test(s) without a ${input.testId} ID in ${path.basename(specFiles[0])} are matched by their full title`,
-    );
-  }
-  for (const group of byPlatform) {
-    splitEvenly(tests, group.length).forEach((chunk, i) => {
-      if (chunk.length === 0) return;
-      kept.push(group[i]);
-      grep.push(grepForTokens(chunk.map((t) => t.key)));
-    });
-  }
-  return { targets: kept, grep, specFiles };
-}
-
 /** Allure "Environment" entries: the execution mode, platform and every target. */
 function allureEnvironment(cloud: boolean, selection: PlatformSelection, targets: Target[]) {
   return {
@@ -323,7 +161,7 @@ function freeAppiumPort(port: number, ctx: WdioRunContext): void {
     log.debug(`freeStaleAppiumPort: not supported on Windows; port ${port} left as it is`);
     return;
   }
-  let pids: string[] = [];
+  let pids: string[];
   try {
     pids = ctx
       // Only the process listening on the port, not clients connected to it (e.g. Appium Inspector).
@@ -402,6 +240,14 @@ export function createWdioConfig(
   context: Partial<WdioRunContext> = {},
 ): WebdriverIO.Config {
   requireOptions(options);
+  // Every worker loads this config, so the tiers are set in each one (a bad value fails here).
+  configureWaitTimeouts(options.waitTimeouts);
+  const retries = options.retries ?? 0;
+  if (!Number.isInteger(retries) || retries < 0 || retries > 3) {
+    throw new Error(
+      `createWdioConfig: retries must be a whole number from 0 to 3 (got ${retries})`,
+    );
+  }
   const ctx: WdioRunContext = {
     env: context.env ?? process.env,
     argv: context.argv ?? process.argv,
@@ -454,7 +300,7 @@ export function createWdioConfig(
     cloud
       ? ["browserstack", { browserstackLocal: false }]
       : ["appium", { args: { port: options.local.appiumPort }, command: "appium" }],
-    [SoftAssertionService, {}],
+    [RetrySafeSoftAssertionService, {}],
   ] as WebdriverIO.Config["services"];
 
   return {
@@ -494,6 +340,7 @@ export function createWdioConfig(
     mochaOpts: {
       ui: "bdd",
       timeout: options.timeouts.test,
+      ...(retries > 0 ? { retries } : {}),
       ...(grep ? { grep } : {}),
     },
     onPrepare() {
@@ -506,6 +353,8 @@ export function createWdioConfig(
     },
     before() {
       capture.start();
+      // Log lines carry this worker and the running test's ID (CW-013).
+      registerWdioLogContext({ testId: options.testId, workerId: ctx.env.WDIO_WORKER_ID });
       current = runPlan.targets[workerIndex >= 0 ? workerIndex : 0];
       if (current) {
         log.info(
@@ -513,8 +362,9 @@ export function createWdioConfig(
         );
       }
     },
-    async beforeTest() {
+    async beforeTest(test) {
       capture.mark();
+      setWdioLogTest(test.title);
       if (!current) return;
       allureReporter.addLabel("device", current.label.model);
       allureReporter.addLabel("udid", current.label.udid);
@@ -524,6 +374,7 @@ export function createWdioConfig(
       allureReporter.addArgument("OS Version", current.label.version);
     },
     async afterTest(test, _context, result) {
+      setWdioLogTest(undefined);
       const lines = capture.sinceMark();
       if (lines.length > 0) {
         allureReporter.addAttachment("Console Log", lines.join("\n"), "text/plain");

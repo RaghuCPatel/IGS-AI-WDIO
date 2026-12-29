@@ -138,3 +138,13 @@ app. Each row says what to check; move it to 5.1–5.3 once confirmed, or delete
 | Claim                                                  | Where it came from                | How to check            |
 | ------------------------------------------------------ | --------------------------------- | ----------------------- |
 | <e.g. toast text is prefixed with "Success" / "Error"> | <the web app of the same product> | <capture a toast on qa> |
+
+### 5.5 Named waits, budgets and repo checks
+
+<!-- The code is the source: name the file, don't copy values. -->
+
+| Fact                                                                                                                   | Status    | Source                          |
+| ---------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------- |
+| Waits: the shared tiers only, `waitTimeout("<tier>")` from `@igs/mobile-core/timeouts` (no named waits of its own yet) | confirmed | `packages/core/src/timeouts.ts` |
+| Every test has the same budget, set for the run (no per-test tiers)                                                    | confirmed | `web/config/wdio.conf.ts`       |
+| `npm --prefix .. run check:waits` (from `web/`) fails on a wait of 1 s or more given as a number                       | confirmed | `scripts/check-waits.mjs`       |

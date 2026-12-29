@@ -243,3 +243,16 @@ test("a failed refresh or a missing file throws class ENVIRONMENT, never the tok
     return true;
   });
 });
+
+test(
+  "the token file is written readable by its owner only",
+  { skip: process.platform === "win32" && "Windows has no POSIX file modes" },
+  () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "token-mode-"));
+    const file = path.join(dir, "state", "token.json");
+    saveApiToken(file, { accessToken: "a", expiresAt: 0, scopes: [], origin: "" });
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
+    fs.rmSync(dir, { recursive: true, force: true });
+  },
+);

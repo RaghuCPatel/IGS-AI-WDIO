@@ -19,6 +19,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { log } from "@igs/mobile-core/log";
+
 const WDA_PORT = 8100;
 const STATUS_TIMEOUT_MS = 60000;
 const STATUS_POLL_MS = 2000;
@@ -127,8 +129,8 @@ const url = `http://[${tunnelIp}]:${WDA_PORT}`;
 if (!(await waitForWda(url))) {
   throw new Error(`WebDriverAgent (${bundleId}) did not answer at ${url}/status.`);
 }
-console.log(
+log.info(
   `WebDriverAgent is running on ${device.deviceProperties?.name ?? "the device"} ` +
     `(iOS ${device.deviceProperties?.osVersionNumber ?? "?"}).`,
 );
-console.log(`Set in .env:  IOS_WDA_URL=${url}`);
+log.info(`Set in .env:  IOS_WDA_URL=${url}`);

@@ -27,7 +27,8 @@ import { attachBrowserScreenshot } from "../screenshots";
 import { ZephyrReporter } from "../zephyrReporter";
 
 import { createConsoleCapture } from "./consoleCapture";
-import { cliValue, type WdioRunContext } from "./createWdioConfig";
+import { type WdioRunContext } from "./createWdioConfig";
+import { cliValue } from "./runPlan";
 import { findSpecFiles, userGrep } from "./testSplit";
 
 /** The desktop browsers a web run can use. */

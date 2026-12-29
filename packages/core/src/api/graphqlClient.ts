@@ -70,13 +70,14 @@ export type GraphQLClientOptions = {
    * call, so a header such as a per-request id can change each time.
    */
   headers?: Record<string, string>;
-  /** Per-request timeout in ms; none when omitted. */
+  /** Per-request timeout in ms. Default 30 000. A request is never retried. */
   timeoutMs?: number;
   report?: GraphQLReport;
   /** Default: the global `fetch` (Node 20+). */
   fetch?: GraphQLFetch;
 };
 
+const DEFAULT_TIMEOUT_MS = 30_000;
 const REDACTED = "[REDACTED]";
 
 /**
@@ -172,10 +173,7 @@ export class GraphQLClient {
         "application/json",
       );
       const started = Date.now();
-      const timeout =
-        this.options.timeoutMs === undefined
-          ? undefined
-          : AbortSignal.timeout(this.options.timeoutMs);
+      const timeout = AbortSignal.timeout(this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
       let response;
       try {
         response = await this.fetch(this.options.endpoint, {
@@ -187,11 +185,13 @@ export class GraphQLClient {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({ operationName, query: document, variables }),
-          ...(timeout && { signal: timeout }),
+          signal: timeout,
         });
       } catch (error) {
         const reason = hide(error instanceof Error ? error.message : String(error));
         log.error(`GraphQL ${name}: request failed`, { reason });
+        // No `cause`: the original error can hold the token, which `hide` masks in `reason`.
+        // eslint-disable-next-line preserve-caught-error
         throw new Error(`GraphQL ${name}: request failed — ${reason}`);
       }
       const durationMs = Date.now() - started;

@@ -42,7 +42,7 @@ export function splitAcceptanceCriteria(acMarkdown) {
     const body = text.slice(m.index + m[0].length, heads[i + 1]?.index ?? text.length);
     const lines = [rest, ...body.split(/\r?\n/)]
       .map((l) => l.trim())
-      .filter((l) => l && !/^[\s ]*$/.test(l));
+      .filter((l) => l && !/^[\s\u00a0]*$/.test(l));
     const then = lines.find((l) => /^(?:\*\*)?then\b/i.test(l));
     return { n: m[1], summary: cell(then ?? lines[0] ?? "") };
   });

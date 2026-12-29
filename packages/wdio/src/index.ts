@@ -19,28 +19,12 @@ export {
 } from "./uiCommands";
 export { getPlatform, isWebSession, type Platform } from "./platform";
 export {
-  buildHealedSelector,
-  collectHealingEvidence,
-  configureSelfHealing,
-  effectiveHealingMode,
-  getSelfHealingSettings,
-  HEAL_SUGGESTION_TAG,
-  healElement,
+  getElementRecovery,
   isMissingElementError,
-  MAX_HEAL_CANDIDATES,
-  MAX_TEXT_LENGTH,
-  parsePageSource,
-  rankCandidates,
-  resetSelfHealing,
-  SELF_HEALED_TAG,
-  toCandidate,
-  verifyHealedSelector,
-  type HealerBackend,
-  type SourceNode,
-  type SelfHealingMode,
-  type SelfHealingSettings,
-} from "./healing";
-export { resetApp, type ResetAppOptions } from "./appReset";
+  setElementRecovery,
+  type ElementRecovery,
+} from "./elementRecovery";
+export { APP_STATE, resetApp, type ResetAppOptions } from "./appReset";
 export {
   configureScreenshots,
   SCREENSHOTS_ENV,
@@ -49,6 +33,7 @@ export {
   type ScreenshotSettings,
 } from "./screenshots";
 export { ZephyrReporter, type ZephyrReporterOptions } from "./zephyrReporter";
+export { RetrySafeSoftAssertionService, softAssertionTestId } from "./softAssertions";
 export {
   createWdioConfig,
   PLAN_ENV,
@@ -81,3 +66,4 @@ export {
   userGrep,
 } from "./config/testSplit";
 export { createConsoleCapture, type ConsoleCapture } from "./config/consoleCapture";
+export { registerWdioLogContext, setWdioLogTest, wdioLogContext, wdioTestIdOf } from "./logContext";

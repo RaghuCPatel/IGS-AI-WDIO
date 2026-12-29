@@ -491,3 +491,62 @@ test("helper: API errors are logged, never thrown; no cycle → nothing posted",
   await h2.addAndMarkInProgress("T1234: x");
   await h2.postResult("T1234: x", "passed");
 });
+
+// ── Client: timeouts and retries ──────────────────────────────────────────────────────────────
+
+/** A client whose answers come in order; records each try and each wait. */
+function sequence(answers, options = {}) {
+  const tries = [];
+  const waits = [];
+  const fetch = async (url, init) => {
+    tries.push(init);
+    const answer = answers[Math.min(tries.length - 1, answers.length - 1)];
+    if (answer instanceof Error) throw answer;
+    const [status, text = "{}", retryAfter = null] = answer;
+    return {
+      ok: status < 300,
+      status,
+      text: async () => text,
+      headers: { get: () => retryAfter },
+    };
+  };
+  const sleep = async (ms) => void waits.push(ms);
+  const client = new ZephyrClient(TOKEN, "PROJ", { fetch, sleep, ...options });
+  return { client, tries, waits };
+}
+
+test("every try carries a timeout signal", async () => {
+  const { client, tries } = sequence([[200]]);
+  await client.searchTestCases("T1");
+  assert.ok(tries[0].signal instanceof AbortSignal);
+});
+
+test("a 429 waits for Retry-After, then succeeds, for a POST too", async () => {
+  const { client, tries, waits } = sequence([[429, "", "2"], [201]]);
+  await client.createTestCycle({ name: "Run" });
+  assert.equal(tries.length, 2);
+  assert.deepEqual(waits, [2000]);
+});
+
+test("a GET gives up after the retries, with a bounded body", async () => {
+  const { client, tries } = sequence([[503, "x".repeat(2000)]]);
+  await assert.rejects(client.searchTestCases("T1"), (err) => {
+    assert.match(err.message, /HTTP 503: x{500}… \(1500 more characters\)$/);
+    return true;
+  });
+  assert.equal(tries.length, 3);
+});
+
+test("a POST is not repeated after a gateway error or a lost response", async () => {
+  for (const answer of [[502], new Error("socket hang up")]) {
+    const { client, tries } = sequence([answer]);
+    await assert.rejects(client.createTestCycle({ name: "Run" }), /Zephyr API POST/);
+    assert.equal(tries.length, 1);
+  }
+});
+
+test("a GET is tried again after a network error", async () => {
+  const { client, tries } = sequence([new Error("socket hang up"), [200]]);
+  await client.searchTestCases("T1");
+  assert.equal(tries.length, 2);
+});

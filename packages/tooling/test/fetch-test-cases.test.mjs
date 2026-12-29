@@ -151,6 +151,22 @@ test("fetch-test-cases: fetches by key and by folder, read-only, kept unless --f
       requests.every((r) => r.startsWith("GET ")),
       requests.join(", "),
     );
+
+    // A failed request ends with exit code 1 (never a crash code), and says what failed.
+    const target = ["--app", "AppOne", "--batch", "FEAT-1"];
+    await assert.rejects(exec(["PROJ-T5", "PROJ-T404", "--force", ...target]), (e) => {
+      assert.equal(e.code, 1);
+      assert.match(e.stdout, /same .*PROJ-T5\.md/);
+      assert.match(e.stderr, /PROJ-T404: .*HTTP 404/);
+      assert.match(e.stderr, /1 of 2 case\(s\) not fetched/);
+      return true;
+    });
+    delete routes["/v2/folders"];
+    await assert.rejects(exec(["--folder", "Login", ...target]), (e) => {
+      assert.equal(e.code, 1);
+      assert.match(e.stderr, /folders.*HTTP 404/);
+      return true;
+    });
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true });

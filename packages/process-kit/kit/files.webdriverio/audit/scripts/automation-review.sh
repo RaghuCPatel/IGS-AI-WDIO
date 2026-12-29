@@ -20,11 +20,10 @@
 # pattern/file. Grep `audit-allow:` anywhere in the repo to see every active
 # exception — see kb/process-lessons.md "Allow-lists are debt registers."
 #
-# ⚠ Converted from the Playwright-side script. Three checks are DISABLED below
-# (not silently dropped — see the comments at C4.2, C5.5, C10.3) because they
-# don't have a clean WDIO-equivalent regex yet. Re-enable each once your team
-# has made the underlying decision (see CodeReviewSkill.md "Note on this
-# WebdriverIO translation" and tech-stack.md §3/§9).
+# Converted from the Playwright-side script. Three checks differ from it (IGS review AR165-031):
+# C5.5 checks the session-state paths framework.config.json names (audit.sessionStateGlob); C4.2
+# does not apply to a native app (no network-idle API); C10.3 checks that each spec resets the app
+# in beforeEach (Mocha has no serial mode to look for). See the comments at each.
 #
 set -uo pipefail
 
@@ -34,12 +33,10 @@ MODE="${1:-changed}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 
-# ⚠ TODO: fill in once your team's WDIO session-persistence mechanism is decided
-# (tech-stack.md §3/§9). Playwright's equivalent was `.auth/*.json`. Leave this
-# blank (as-is) to keep the C5.5 check a documented no-op rather than a false
-# "clean" — an empty pattern here means the check below is skipped entirely,
-# not that nothing needs gitignoring.
-SESSION_STATE_GLOB=""   # e.g. "\.session/.*\.json$" once decided
+# C5.5's session-state paths: framework.config.json `audit.sessionStateGlob` (grep -E, matched
+# against repo-relative paths; Playwright's equivalent is `.auth/*.json`). Empty = not set: the
+# check is skipped and says so, never a false "clean".
+SESSION_STATE_GLOB='[[audit.sessionStateGlob]]'
 
 # ---------- collect files ----------
 # Base for "changed" mode when nothing is staged or modified (CI): $REVIEW_BASE if set, else the
@@ -118,7 +115,12 @@ NON_PO_TS_FILES="$(comm -23 <(echo "$TS_FILES" | sort -u) <(echo "$PO_FILES" | s
 USAGE_DATA="$( { echo "$RAW"; git ls-files --cached 2>/dev/null; } \
   | grep -E '(^|/)\.igs-usage/' | grep -vE '(^|/)\.igs-usage/rates\.json$' | sort -u || true)"
 
-if [ -z "$FILES" ] && [ -z "$CI_FILES" ] && [ -z "$USAGE_DATA" ]; then
+# Self-healing run data (C11.6): the heal log, cache and screenshots hold screen text and images
+# and never belong in git. Same scope as C11.4: tracked paths anywhere, plus changed ones.
+HEAL_DATA="$( { echo "$RAW"; git ls-files --cached 2>/dev/null; } \
+  | grep -E '(^|/)\.igs-healing/' | sort -u || true)"
+
+if [ -z "$FILES" ] && [ -z "$CI_FILES" ] && [ -z "$USAGE_DATA" ] && [ -z "$HEAL_DATA" ]; then
   echo "automation-review: no reviewable files for mode '$MODE'. Nothing to check."
   echo "REVIEW_RESULT: PASS"
   exit 0
@@ -181,6 +183,8 @@ scan_tag_casing() {
 # kept), so a "throw" or a brace in a comment does not count; a `/*` opens a comment only at the
 # start of a line or after a space or `;{}(),` (so a glob string like "apps/**/*.ts" does not).
 # A heuristic: strings are not parsed — a brace, `throw` or `//` in a string can skew the block.
+# The promise short forms `.catch(() => false)` and `.catch(() => { return false; })` are hits too,
+# with or without a parameter, also over several lines (reported at the line of the `false`).
 # POSIX awk only. $1 = severity  $2 = check id  $3 = message  $4 = files
 scan_catch_return_false() {
   local sev="$1" id="$2" msg="$3" flist="$4"
@@ -205,9 +209,21 @@ scan_catch_return_false() {
     }
     # Print the held hits of the catch block just ended, unless the block throws.
     function flush() { if (inCatch && !thrown) printf "%s", pend; pend = ""; inCatch = 0 }
-    FNR == 1 { flush(); inc = 0 }
+    # Print the short-form hits of the file just read (`txt`: its code, comments removed).
+    function shortForms(   rest, off, ln) {
+      rest = txt; off = 0
+      while (match(rest, /\.catch\([ \t\n]*(async[ \t\n]+)?(\([^()]*\)|[A-Za-z_$][A-Za-z0-9_$]*)[ \t\n]*=>[ \t\n]*(\{[ \t\n]*return[ \t]+)?false[^A-Za-z0-9_$]/)) {
+        ln = substr(txt, 1, off + RSTART + RLENGTH - 2)
+        ln = gsub(/\n/, "", ln) + 1
+        print file ":" ln ":" orig[ln]
+        off += RSTART + RLENGTH - 1
+        rest = substr(rest, RSTART + RLENGTH)
+      }
+    }
+    FNR == 1 { flush(); shortForms(); inc = 0; txt = ""; file = FILENAME }
     {
       code = strip($0)
+      txt = txt code "\n"; orig[FNR] = $0
       from = 1
       if (!inCatch && match(code, /(^|[^A-Za-z0-9_$.])catch[ \t]*(\([^)]*\))?[ \t]*\{/)) {
         # Count braces from the `catch` keyword, not the character the match starts on (in
@@ -226,7 +242,7 @@ scan_catch_return_false() {
       if (substr(code, from, i - from + 1) ~ /(^|[^A-Za-z0-9_$.])throw([^A-Za-z0-9_$]|$)/) thrown = 1
       if (closed) flush()
     }
-    END { flush() }' 2>/dev/null || true)"
+    END { flush(); shortForms() }' 2>/dev/null || true)"
 }
 
 # helper: print the hits a check found (minus `audit-allow` suppressions) and count it.
@@ -268,8 +284,8 @@ scan BLOCK C1.1 "Assertion on a self-reported success flag (assert the UI, not a
 scan BLOCK C1.2 "Tautological assertion (constant compared to itself)" \
   'assertTextEqualsDirectly\(\s*"true"\s*,\s*"true"|expect\("true"\)\.toBe\("true"\)' "$TS_FILES"
 # C1.6 — self-healing "heal" mode committed: a healed test passes on a locator the page object
-# doesn't have (decision A13). Commit "suggest"; "heal" is a local-only override.
-scan BLOCK C1.6 "Self-healing mode \"heal\" committed (commit \"suggest\"; heal is a local-only override)" \
+# doesn't have (decision A13). Commit "off" or "suggest"; "heal" is a local-only override.
+scan BLOCK C1.6 "Self-healing mode \"heal\" committed (commit \"off\" or \"suggest\"; heal is a local-only override)" \
   'mode:\s*["'\'']heal["'\'']' "$TS_FILES"
 scan BLOCK C1.6 "IGS_SELF_HEALING_MODE=heal in CI/config (heal is a local-only override)" \
   'IGS_SELF_HEALING_MODE["'\'']?\s*[:=]\s*["'\'']?heal([^a-z]|$)' "$CI_FILES"
@@ -307,13 +323,9 @@ scan BLOCK C12.1 "it.only / describe.only committed (would skip the rest of the 
 scan BLOCK C13.6 "@author names a model or tool, not a person (git config igs.author, else user.name)" \
   '@author\b.*\b([Cc]laude|[Aa]nthropic|[Hh]aiku|[Ss]onnet|[Oo]pus|[Ff]able|[Cc]opilot|GPT|[Cc]hat[Gg][Pp][Tt]|[Gg]emini|[Cc]odex|[Cc]ursor)\b' "$TS_FILES"
 
-# C5.5 — committed session state
-# ⚠ DISABLED until SESSION_STATE_GLOB is filled in above (tech-stack.md §3/§9).
-# Playwright's version matched `.auth/*.json`; WDIO has no built-in equivalent
-# to gitignore yet because the session-persistence mechanism itself hasn't
-# been chosen. Running this check with an empty pattern would silently pass
-# every time, which is worse than not running it — so it's skipped explicitly
-# and noted in the summary below instead.
+# C5.5 — committed session state (saved tokens, session files): a staged or new file matching
+# SESSION_STATE_GLOB (framework.config.json audit.sessionStateGlob) blocks. With no pattern set the
+# check is skipped explicitly and said so below: an empty pattern would pass silently every time.
 if [ -n "$SESSION_STATE_GLOB" ]; then
   AUTH_STAGED="$(echo "$RAW" | grep -E "$SESSION_STATE_GLOB" || true)"
   if [ -n "$AUTH_STAGED" ]; then
@@ -323,7 +335,7 @@ if [ -n "$SESSION_STATE_GLOB" ]; then
     echo
   fi
 else
-  echo "ℹ️  [C5.5] SKIPPED — SESSION_STATE_GLOB not yet configured (see top of script). Not a PASS; it's unchecked."
+  echo "ℹ️  [C5.5] SKIPPED — no session-state paths set (framework.config.json audit.sessionStateGlob). Not a PASS; it's unchecked."
   echo
 fi
 
@@ -338,11 +350,18 @@ if [ -n "$USAGE_DATA" ]; then
   echo
 fi
 
-# C4.2 — "wait for network idle" anti-pattern
-# ⚠ DISABLED. Playwright has one named API (`waitForLoadState('networkidle')`)
-# to grep for; WDIO has no single equivalent. If your team writes a custom
-# network-idle polling helper, add its call-site pattern here and re-enable —
-# see CodeReviewSkill.md "Note on this WebdriverIO translation" item 1.
+# C11.6 — self-healing run data (collected above). A warning, never a block, like C11.4.
+if [ -n "$HEAL_DATA" ]; then
+  WARN=$((WARN+1))
+  echo "🟠 [C11.6] SHOULD FIX — .igs-healing/ run data is tracked or about to be committed (gitignore it; it holds screen text and screenshots)"
+  echo "$HEAL_DATA" | sed 's/^/     /'
+  echo
+fi
+
+# C4.2 — "wait for network idle": not applicable (IGS review AR165-031). Playwright's
+# `waitForLoadState('networkidle')` has no counterpart in WebdriverIO against a native app, so
+# there is nothing to misuse; the rule behind it (wait for a specific element or state, never
+# for time) is C4.1 here. CodeReviewSkill.md C4.2.
 
 # C4.3 — conditional visibility control flow in tests
 scan WARN C4.3 "Conditional 'if (await …isDisplayed())' control flow in a test (flaky pattern)" \
@@ -388,13 +407,30 @@ scan WARN C9.4 "Redundant @e2e tag (duplicates @smoke)" \
 scan WARN C12.3 "'any' type — use a specific type or Record<string, unknown>" \
   ':\s*any\b' "$TS_FILES"
 
-# C10.3 — order-dependence between tests
-# ⚠ DISABLED. Playwright has explicit config flags (`describe.serial`,
-# `mode: "serial"`) to grep for. Mocha has no equivalent flag — it/describe
-# blocks within one file already run serially by default, so the actual risk
-# ("does a later test depend on state an earlier one left behind") isn't a
-# syntax pattern grep can see. Stays a manual-review item — see
-# CodeReviewSkill.md C10.3.
+[[#mobile]]
+# C10.3 — order-dependence between tests (IGS review AR165-031). Mocha has no serial mode to
+# grep for (Playwright's `describe.serial`); what keeps a test from depending on the one before
+# is the reset every test starts from: `resetAppUnderTest()` in a `beforeEach` (master prompt).
+# A spec with no beforeEach, or none that resets the app, warns. A spec that is meant to share
+# state says so with `// audit-allow: C10.3 <why>` anywhere in it. Whether a later test reads
+# what an earlier one left stays a review item (CodeReviewSkill.md C10.3).
+if [ -n "$SPEC_FILES" ]; then
+  NO_RESET=""
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue; [ -f "$f" ] || continue
+    if grep -q 'audit-allow: C10.3' "$f"; then SUPPRESSED=$((SUPPRESSED+1)); continue; fi
+    if ! grep -q 'beforeEach(' "$f" || ! grep -q 'resetAppUnderTest(' "$f"; then
+      NO_RESET="$NO_RESET     $f\n"
+    fi
+  done <<< "$SPEC_FILES"
+  if [ -n "$NO_RESET" ]; then
+    WARN=$((WARN+1))
+    echo "🟠 [C10.3] SHOULD FIX — spec has no beforeEach that resets the app (resetAppUnderTest); a test may depend on the one before it"
+    printf "%b" "$NO_RESET"
+    echo
+  fi
+fi
+[[/mobile]]
 
 # C10.1 — file-size budget (spec > 300, other source > 400)
 if [ -n "$TS_FILES" ]; then
@@ -440,7 +476,7 @@ echo " Judgment checks NOT covered by this script (see audit/CodeReviewSkill.md 
 echo "   C1.3 meaning of assertions · C2.4 masked failures · C6.2/6.3 catalog refs · [[#mobile]]C10.2/10.4 test cohesion · C8.1 brittle class+index locators"[[/mobile]][[#web]]C10.2/10.4 test cohesion · C8.1 locators the scan cannot judge"[[/web]]
 echo "   C1.8/1.9 vacuous absence checks, saves proved by a re-read · C4.5/4.6 reads behind a modal / overlay / bottom sheet, waits after an action"
 echo "   C1.10 constant BF output fields · C4.7 list loading indicator, no settle on a toast"
-echo " Checks DISABLED pending a team decision (see header comment): C4.2 · C5.5 (until SESSION_STATE_GLOB set) · C10.3"
+echo " Not applicable here: C4.2 (no network-idle API in a native app; see C4.1)"
 echo "-------------------------------------------------------------------"
 if [ "$BLOCK" -gt 0 ]; then
   echo "REVIEW_RESULT: FAIL"

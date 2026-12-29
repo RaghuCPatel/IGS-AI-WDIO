@@ -1,5 +1,8 @@
 npx lint-staged
 
+# This repo's own rules (named waits, scenario data, priorities); CI runs the same command.
+npm run --silent check:repo || exit 1
+
 bash audit/scripts/automation-review.sh changed || {
   echo "❌ Automation review failed — fix the 🔴 MUST-FIX items above before committing."
   echo "   (Override only with reviewer sign-off: git commit --no-verify)"

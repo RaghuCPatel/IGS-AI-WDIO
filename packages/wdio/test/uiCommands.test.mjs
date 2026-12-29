@@ -7,142 +7,22 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { after, beforeEach, test } from "node:test";
+import { after, test } from "node:test";
 
-import { _setGlobal } from "@wdio/globals";
 import { MessageHolderTestRuntime, setGlobalTestRuntime } from "allure-js-commons/sdk/runtime";
 
 import { captureGenericScreenshot, UICommands } from "../dist/index.js";
 
-let allure; // recording Allure runtime, fresh per test
-let calls; // [command, ...args] for every element / browser call
-
-/** Step names started so far. */
-const steps = () =>
-  allure
-    .messages()
-    .filter((m) => m.type === "step_start")
-    .map((m) => m.data.name);
-/** Attachments so far: name → decoded content (images as their byte length). */
-const attachments = () =>
-  allure
-    .messages()
-    .filter((m) => m.type === "attachment_content")
-    .map((m) => [
-      m.data.name,
-      m.data.contentType === "text/plain"
-        ? Buffer.from(m.data.content, "base64").toString()
-        : `${Buffer.from(m.data.content, "base64").length} bytes`,
-    ]);
-
-/** Record a call and return `result` (or throw when `result` is an Error). */
-const recorder =
-  (name, result) =>
-  async (...args) => {
-    calls.push([name, ...args]);
-    if (result instanceof Error) throw result;
-    return typeof result === "function" ? result(...args) : result;
-  };
-
-/** A fake element; `state` holds what it reports and can change between calls. */
-const element = (selector, state = {}, fail = []) => {
-  const el = { selector, elementId: `id-${selector}` };
-  const cmd = (name, result) =>
-    recorder(`${selector}.${name}`, fail.includes(name) ? new Error(`${name} failed`) : result);
-  Object.assign(el, {
-    click: cmd("click", () => {
-      if ("checked" in state) state.checked = !state.checked;
-    }),
-    doubleClick: cmd("doubleClick"),
-    setValue: cmd("setValue"),
-    clearValue: cmd("clearValue"),
-    addValue: cmd("addValue"),
-    selectByAttribute: cmd("selectByAttribute"),
-    moveTo: cmd("moveTo"),
-    scrollIntoView: cmd("scrollIntoView"),
-    longPress: cmd("longPress"),
-    waitForEnabled: cmd("waitForEnabled"),
-    // Times out (with WebdriverIO's timeoutMsg) only when the test set `displayed` explicitly;
-    // `waitError` stands in for a non-timeout failure such as a lost session.
-    waitForDisplayed: cmd("waitForDisplayed", (opts = {}) => {
-      if (state.waitError) throw new Error(state.waitError);
-      if (!("displayed" in state)) return;
-      const shown = typeof state.displayed === "function" ? state.displayed() : state.displayed;
-      if (opts.reverse ? shown : !shown) throw new Error(opts.timeoutMsg ?? "wait timed out");
-    }),
-    getText: cmd("getText", () => state.text ?? ""),
-    getValue: cmd("getValue", () => state.value ?? ""),
-    isDisplayed: cmd("isDisplayed", () => state.displayed ?? true),
-    isEnabled: cmd("isEnabled", () => state.enabled ?? true),
-    isSelected: cmd("isSelected", () => Boolean(state.checked)),
-    getAttribute: cmd("getAttribute", (name) => {
-      if (name === "checked") return String(Boolean(state.checked));
-      if (name === "value") return state.iosSwitch ? (state.checked ? "1" : "0") : null;
-      return null;
-    }),
-  });
-  // The password-field check (Android `password`, iOS / web `type`) is not recorded in `calls`,
-  // so the other tests' call lists stay as they are.
-  const recorded = el.getAttribute;
-  el.waitForExist = async () => {};
-  el.getAttribute = async (name) =>
-    name === "password" || name === "type" ? (state[name] ?? null) : recorded(name);
-  return el;
-};
-
-/** A fake session: `native` / `platform` pick the branch; `$` returns the option element. */
-function session({
-  native = true,
-  platform = "Android",
-  screenshotFails = false,
-  keyboard = false,
-  alert, // text of an open alert; undefined = none
-  contexts = ["NATIVE_APP"],
-} = {}) {
-  const option = element("option");
-  let orientation = "PORTRAIT";
-  _setGlobal("browser", {
-    isKeyboardShown: recorder("isKeyboardShown", keyboard),
-    hideKeyboard: recorder("hideKeyboard"),
-    swipe: recorder("swipe"),
-    setOrientation: recorder("setOrientation", (o) => (orientation = o)),
-    getOrientation: async () => orientation,
-    getContexts: recorder("getContexts", contexts),
-    switchContext: recorder("switchContext"),
-    getAlertText: async () => {
-      if (alert === undefined) throw new Error("no such alert");
-      return alert;
-    },
-    acceptAlert: recorder("acceptAlert"),
-    dismissAlert: recorder("dismissAlert"),
-    capabilities: { platformName: platform },
-    isMobile: true,
-    isNativeContext: native,
-    takeScreenshot: recorder(
-      "takeScreenshot",
-      screenshotFails ? new Error("no screen") : Buffer.from("png").toString("base64"),
-    ),
-    keys: recorder("keys"),
-    execute: recorder("execute", (script) =>
-      String(script).includes("requestAnimationFrame") ? "1" : undefined,
-    ),
-    async waitUntil(condition, { timeoutMsg } = {}) {
-      for (let i = 0; i < 5; i++) if (await condition()) return true;
-      throw new Error(timeoutMsg);
-    },
-  });
-  _setGlobal("$", (selector) => {
-    calls.push(["$", selector]);
-    return option;
-  });
-}
-
-beforeEach(() => {
-  calls = [];
-  allure = new MessageHolderTestRuntime();
-  setGlobalTestRuntime(allure);
-  session();
-});
+import {
+  allure,
+  calls,
+  steps,
+  attachments,
+  element,
+  session,
+  setCalls,
+  setAllure,
+} from "./uiCommandsFakes.mjs";
 
 test("actions call the element command inside a named step", async () => {
   const el = element("~save");
@@ -224,7 +104,7 @@ test("the selector is attached as Locator before the action, so a failed action 
   assert.deepEqual(attachments()[0], ["Locator", "~save"]);
   // A target that is not an element (a web view's title) is not a locator.
   session({ contexts: ["NATIVE_APP", "WEBVIEW_1"] });
-  allure = new MessageHolderTestRuntime();
+  setAllure(new MessageHolderTestRuntime());
   setGlobalTestRuntime(allure);
   await UICommands.genericSwitchToWebView({ title: "Help" });
   assert.deepEqual(attachments(), []);
@@ -375,7 +255,7 @@ test("checkbox: clicks only when needed, reads Android `checked`, iOS switch val
   assert.equal(await UICommands.genericIsSelected(iosSwitch), false);
 
   session({ native: false });
-  calls = [];
+  setCalls([]);
   const webBox = element("#terms", { checked: false });
   await UICommands.genericSelectCheckbox(webBox);
   assert.ok(calls.some(([c]) => c === "#terms.isSelected"));
@@ -404,7 +284,8 @@ after(() => {
 test("captureGenericScreenshot saves under screenshots/<date>/, attaches, returns the path", async () => {
   process.chdir(tmp);
   const file = await captureGenericScreenshot("Contact form/PreSave", 0.5);
-  assert.ok(file.startsWith(path.join(tmp, "screenshots")));
+  // macOS reports the working folder resolved (/var → /private/var), so compare resolved.
+  assert.ok(file.startsWith(path.join(fs.realpathSync(tmp), "screenshots")));
   assert.match(path.basename(file), /^Contact_form_PreSave_\d{8}_\d{6}\.png$/);
   assert.equal(fs.readFileSync(file).toString(), "png");
   assert.ok(attachments().some(([name]) => name === "Screenshot: Contact form/PreSave"));
@@ -420,176 +301,4 @@ test("captureGenericScreenshot zooms a web view for the shot and restores it", a
   assert.equal(executes.length, 2);
   assert.equal(executes[0][2], 0.5);
   assert.deepEqual(executes[1].slice(2), ["1"]);
-});
-
-// ── Typing, keyboard, gestures, context, alerts ─────────────────────────────────────────────
-
-test("type sequentially: one addValue per character; sensitive text is masked", async () => {
-  const pin = element("~pin");
-  await UICommands.genericTypeSequentially(pin, "1234", "Enter PIN", { sensitive: true });
-  assert.deepEqual(calls, [
-    ["~pin.addValue", "1"],
-    ["~pin.addValue", "2"],
-    ["~pin.addValue", "3"],
-    ["~pin.addValue", "4"],
-  ]);
-  assert.deepEqual(steps(), ["Type Sequentially - Enter PIN (~pin) | Input: ******"]);
-  assert.ok(!JSON.stringify(allure.messages()).includes("1234"));
-});
-
-test("hide keyboard: only when it is showing", async () => {
-  await UICommands.genericHideKeyboard();
-  session({ keyboard: true });
-  await UICommands.genericHideKeyboard("Close keyboard");
-  assert.deepEqual(calls, [["isKeyboardShown"], ["isKeyboardShown"], ["hideKeyboard"]]);
-});
-
-test("scroll into view: mobile options on a native screen, the browser's own in a web view", async () => {
-  const row = element("~row-42");
-  await UICommands.genericScrollIntoView(row, "Find row", { direction: "up", maxScrolls: 5 });
-  session({ native: false });
-  await UICommands.genericScrollIntoView(row);
-  assert.deepEqual(calls, [
-    ["~row-42.scrollIntoView", { direction: "up", maxScrolls: 5 }],
-    ["~row-42.scrollIntoView"],
-  ]);
-  assert.equal(steps()[0], "Scroll Into View - Find row (~row-42)");
-});
-
-test("swipe, long press, orientation, background app", async () => {
-  const list = element("~list");
-  await UICommands.genericSwipe("up", "Next page", { percent: 0.5, scrollableElement: list });
-  await UICommands.genericLongPress(element("~card"), "Open menu");
-  await UICommands.genericLongPress(element("~card"), undefined, 3000);
-  await UICommands.genericSetOrientation("LANDSCAPE", "Rotate");
-  await UICommands.genericBackgroundApp(5, "Resume check");
-  assert.deepEqual(calls, [
-    ["swipe", { direction: "up", percent: 0.5, scrollableElement: list }],
-    ["~card.longPress", { duration: 1500 }],
-    ["~card.longPress", { duration: 3000 }],
-    ["setOrientation", "LANDSCAPE"],
-    ["execute", "mobile: backgroundApp", { seconds: 5 }],
-  ]);
-  assert.deepEqual(steps(), [
-    "Swipe - Next page | Input: up",
-    "Long Press (1500ms) - Open menu (~card)",
-    "Long Press (3000ms) (~card)",
-    "Set Orientation - Rotate | Input: LANDSCAPE",
-    "Background App (5s) - Resume check",
-  ]);
-});
-
-test("switch to web view: by title/url through switchContext, else the first WEBVIEW context", async () => {
-  session({ contexts: ["NATIVE_APP", { id: "WEBVIEW_com.app" }] });
-  await UICommands.genericSwitchToWebView({ url: /\/consent/ }, "Consent page");
-  await UICommands.genericSwitchToWebView();
-  await UICommands.genericSwitchToNative();
-  assert.deepEqual(calls, [
-    ["switchContext", { title: undefined, url: /\/consent/, androidWebviewConnectTimeout: 10000 }],
-    ["getContexts"],
-    ["switchContext", "WEBVIEW_com.app"],
-    ["switchContext", "NATIVE_APP"],
-  ]);
-  assert.equal(steps()[0], String.raw`Switch To Web View - Consent page (url /\/consent/)`);
-});
-
-test("switch to web view: throws when none appears", async () => {
-  await assert.rejects(
-    UICommands.genericSwitchToWebView({ timeout: 500 }),
-    /No web view appeared within 500ms/,
-  );
-});
-
-test("alerts: accept / dismiss return the text shown; throws when no alert opens", async () => {
-  session({ alert: "Allow camera access?" });
-  assert.equal(await UICommands.genericAcceptAlert(5000, "Allow camera"), "Allow camera access?");
-  assert.equal(await UICommands.genericDismissAlert(), "Allow camera access?");
-  assert.deepEqual(calls, [["acceptAlert"], ["dismissAlert"]]);
-  assert.deepEqual(attachments(), [
-    ["Output", "Allow camera access?"],
-    ["Output", "Allow camera access?"],
-  ]);
-  session();
-  calls = [];
-  await assert.rejects(UICommands.genericAcceptAlert(800), /No alert appeared within 800ms/);
-  assert.ok(!calls.some(([c]) => c === "acceptAlert"));
-});
-
-// ── Waits ────────────────────────────────────────────────────────────────────────────────────
-
-test("is displayed within: true / false on timeout; any other error still throws", async () => {
-  assert.equal(
-    await UICommands.genericIsDisplayedWithin(element("~a", { displayed: true }), 3000),
-    true,
-  );
-  assert.equal(
-    await UICommands.genericIsDisplayedWithin(
-      element("~b", { displayed: false }),
-      3000,
-      "Optional dialog",
-    ),
-    false,
-  );
-  await assert.rejects(
-    UICommands.genericIsDisplayedWithin(element("~c", { waitError: "session deleted" }), 3000),
-    /session deleted/,
-  );
-  assert.deepEqual(steps().slice(0, 2), [
-    "Is Displayed Within (3000ms) (~a)",
-    "Is Displayed Within (3000ms) - Optional dialog (~b)",
-  ]);
-});
-
-test("loader gone: fine when it never shows or goes; FAILS when it is still showing", async () => {
-  // Never appears: only the short appear-wait runs.
-  const never = element("~spinner", { displayed: false });
-  await UICommands.genericWaitForLoaderGone(never, 20000, "Saving", { appearTimeout: 1000 });
-  assert.deepEqual(
-    calls.map(([c, o]) => [c, o.timeout, Boolean(o.reverse)]),
-    [["~spinner.waitForDisplayed", 1000, false]],
-  );
-
-  // Shows, then goes.
-  calls = [];
-  let shown = true;
-  const goes = element("~spinner", { displayed: () => (shown = !shown) === false });
-  await UICommands.genericWaitForLoaderGone(goes, 20000);
-  assert.deepEqual(
-    calls.map(([c, o]) => [c, o.timeout, Boolean(o.reverse)]),
-    [
-      ["~spinner.waitForDisplayed", 2000, false],
-      ["~spinner.waitForDisplayed", 20000, true],
-    ],
-  );
-
-  // Stuck: never read as done.
-  const stuck = element("~spinner", { displayed: true });
-  await assert.rejects(UICommands.genericWaitForLoaderGone(stuck, 20000), /still showing/);
-});
-
-test("wait for enabled passes the timeout through", async () => {
-  await UICommands.genericWaitForEnabled(element("~save"), 8000, "Save enabled");
-  assert.deepEqual(calls, [["~save.waitForEnabled", { timeout: 8000 }]]);
-  assert.deepEqual(steps(), ["Wait For Enabled (8000ms) - Save enabled (~save)"]);
-});
-
-test("wait for text: exact or containing (trimmed), returns the text; a timeout names the last text", async () => {
-  const status = element("~status");
-  let n = 0; // the text changes on the third read
-  status.getText = async () => (++n > 2 ? " Synced 3 forms " : " Syncing… ");
-  assert.equal(
-    await UICommands.genericWaitForText(status, "Synced 3 forms", 5000),
-    "Synced 3 forms",
-  );
-  assert.equal(
-    await UICommands.genericWaitForText(status, "Synced", undefined, "Sync done", {
-      containing: true,
-    }),
-    "Synced 3 forms",
-  );
-  status.getText = async () => "Syncing…";
-  await assert.rejects(
-    UICommands.genericWaitForText(status, "Synced", 1000),
-    /text never equalled "Synced" \(last: "Syncing…"\)/,
-  );
 });

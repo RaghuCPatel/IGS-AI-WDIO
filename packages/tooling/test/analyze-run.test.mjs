@@ -388,6 +388,82 @@ test("writes the markdown digest and ends with RUN_RESULT", () => {
   assert.ok(fs.existsSync(path.join(dir, "out", "X-run-analysis.json")));
 });
 
+// --history (AR165-034; web-common B67): runs analysed one after another against one file.
+const histFailing = (tc) => ({
+  name: `[ST-3-TC0${tc}]: f ${tc}`,
+  historyId: `hist-${tc}`,
+  status: "failed",
+  statusDetails: { message: "Error: expect(received).toBe(expected)" },
+});
+const histPassing = (tc) => ({ ...histFailing(tc), status: "passed", statusDetails: undefined });
+/** Analyses one run of `records` against the history file `hist`; returns the JSON digest. */
+const histRun = (name, hist, records) => {
+  folder(name);
+  for (const r of records) result(r);
+  const r = run("--json", "--history", hist);
+  return JSON.parse(r.stdout || "{}");
+};
+
+test("history: new, still failing (N runs in a row) and fixed across runs; the file keeps each run", () => {
+  const hist = path.join(tmp, "hist", "run-history.json");
+  // run 1: TC1 and TC2 fail (first run: nothing to compare)
+  const one = histRun("hist-1", hist, [histFailing(1), histFailing(2), histPassing(3)]);
+  assert.equal(one.history.previousRuns, 0);
+  assert.deepEqual(one.history.newFailures.sort(), ["ST-3-TC01", "ST-3-TC02"]);
+  assert.match(
+    fs.readFileSync(path.join(dir, "out", "all-run-analysis.md"), "utf8"),
+    /## Since the last run\n\nFirst run in the history: nothing to compare with yet\./,
+  );
+  // run 2: TC1 still fails, TC2 passes (fixed), TC3 fails (new)
+  const two = histRun("hist-2", hist, [histFailing(1), histPassing(2), histFailing(3)]);
+  assert.equal(two.history.previousRuns, 1);
+  assert.deepEqual(two.history.newFailures, ["ST-3-TC03"]);
+  assert.deepEqual(two.history.stillFailing, [{ key: "ST-3-TC01", runs: 2 }]);
+  assert.deepEqual(two.history.fixed, ["ST-3-TC02"]);
+  assert.equal(two.failures.find((f) => f.id === "ST-3-TC01").runsFailing, 2);
+  assert.equal(two.history.runs, undefined, "the earlier runs stay out of the digest");
+  const md = fs.readFileSync(path.join(dir, "out", "all-run-analysis.md"), "utf8");
+  assert.match(md, /Still failing \(1\):\*\* `ST-3-TC01` 2 runs in a row/);
+  assert.match(md, /Fixed since the last run \(1\):\*\* `ST-3-TC02`/);
+  const file = JSON.parse(fs.readFileSync(hist, "utf8"));
+  assert.equal(file.runs.length, 2);
+  assert.deepEqual(file.runs[1].failed.sort(), ["ST-3-TC01", "ST-3-TC03"]);
+  assert.deepEqual([file.runs[1].total, file.runs[1].failedCount], [3, 2]);
+});
+
+test("history: a failed mocha hook is not a test; flaky counts over the recent runs", () => {
+  const hist = path.join(tmp, "hist-flaky.json");
+  const hook = {
+    name: '"before all" hook for "f 1"',
+    historyId: "hook",
+    status: "broken",
+    statusDetails: { message: notFound },
+  };
+  const flaky = (tc) => [histFailing(tc), histPassing(tc)];
+  histRun("hist-f1", hist, [hook, ...flaky(4)]);
+  const two = histRun("hist-f2", hist, [hook, ...flaky(4)]);
+  assert.deepEqual(two.history.newFailures, [], "the hook is not counted");
+  assert.deepEqual(two.history.stillFailing, []);
+  assert.equal(two.failures[0].runsFailing, undefined);
+  assert.deepEqual(two.history.flaky, [{ key: "ST-3-TC04", inLast10: 2 }]);
+  const md = fs.readFileSync(path.join(dir, "out", "all-run-analysis.md"), "utf8");
+  assert.match(md, /Flaky \(1\):\*\* `ST-3-TC04` 2 of the last 2 runs/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(hist, "utf8")).runs[1].flaky, ["ST-3-TC04"]);
+});
+
+test("history: a file that is not a run history, or no file name, is a usage error (exit 2)", () => {
+  const hist = path.join(tmp, "hist-bad.json");
+  fs.writeFileSync(hist, "not json");
+  folder("hist-bad");
+  result(histPassing(1));
+  const bad = run("--history", hist);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /not a run-history file/);
+  assert.equal(fs.readFileSync(hist, "utf8"), "not json", "never a silent reset");
+  assert.equal(run("--history").status, 2);
+  assert.ok(!("history" in digestOf().d), "no --history, no history in the digest");
+});
+
 test("all passed: exit 0, RUN_RESULT: PASS; no results, bad argument or unreadable: exit 2", () => {
   folder("pass");
   result({ name: "[ST-1-TC15]: Passes" });

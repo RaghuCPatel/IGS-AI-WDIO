@@ -139,3 +139,16 @@ app. Each row says what to check; move it to 5.1–5.3 once confirmed, or delete
 | Claim                                                  | Where it came from                | How to check            |
 | ------------------------------------------------------ | --------------------------------- | ----------------------- |
 | <e.g. toast text is prefixed with "Success" / "Error"> | <the web app of the same product> | <capture a toast on qa> |
+
+### 5.5 Named waits, budgets and repo checks
+
+<!-- The code is the source: name the file, don't copy values. -->
+
+| Fact                                                                                                                                                                                                         | Status    | Source                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------- |
+| Most waits: the shared tiers, `waitTimeout("<tier>")`                                                                                                                                                        | confirmed | `utilities/config/waits.ts`  |
+| Longer waits: `APP_WAITS.<name>` (start screen, data download, sign-out, API sign-in, back-end sync)                                                                                                         | confirmed | `utilities/config/waits.ts`  |
+| Short looks, mostly to prove something is absent: `PROBE.<name>`                                                                                                                                             | confirmed | `utilities/config/waits.ts`  |
+| A Business Function waits for server state with `pollUntil(read, isReady, BACKEND_SYNC_POLL)`; it returns `ready` and the last value, never throws on a timeout, and the test asserts them                   | confirmed | `utilities/api/pollUntil.ts` |
+| Every test has the same budget, set for the run (no per-test tiers)                                                                                                                                          | confirmed | `config/runTimeouts.ts`      |
+| `npm run check:repo` fails on: a wait of 1 s or more given as a number, a field a test requires that its scenario data lacks, a priority that differs between the case, the title tag and `test-suites.json` | confirmed | `scripts/check-*.mjs`        |

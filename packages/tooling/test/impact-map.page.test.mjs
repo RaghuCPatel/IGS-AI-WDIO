@@ -41,7 +41,9 @@ before(async () => {
   });
   assert.equal(r.status, 0, r.stderr);
   url = pathToFileURL(out).href;
-  browser = await chromium.launch();
+  // Playwright's own Chromium (CI installs it). PW_CHANNEL=chrome uses the installed Google Chrome
+  // instead, for a machine without Playwright's browser download (CW-031).
+  browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
 });
 
 after(async () => {

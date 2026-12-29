@@ -43,7 +43,7 @@ Touch only the file the RCA names. Do not refactor beyond the fix. Where the RCA
 
 ## 3. Verify — STATIC in-session; the LIVE re-run is the operator/CI proof
 
-Run the static gate: `npx tsc --noEmit`, `npm run lint`, `bash audit/scripts/automation-review.sh changed` → PASS, plus the delta rule (`./scripts/delta-check.sh`).
+Run the static gate: `npx tsc --noEmit`, `npm run lint`, `bash audit/scripts/automation-review.sh changed` → PASS[[#hasRepoChecks]], `[[commands.repoChecks]]` → pass (the repo's own rules, `apps/<App>/app-knowledge.md` §5)[[/hasRepoChecks]], plus the delta rule (`./scripts/delta-check.sh`). A heal that changes a wait keeps it named (`[[masterPrompt]]` R21): pick a longer tier or a named wait, never a number.
 
 **Which tests the heal touches (the impact map).** Run `npx igs-impact-map --app . --affected <item> --json` for what you changed — the locator (`<PageObject>.<key>`, or an `EI#` tag in older code), the PO method (`<PageObject>.<method>`), or `<file>:<line>` of the edit. Its `tests[]` (MTC-ID, `file:line`) and `specs[]` are the **re-run set**: the failing test plus every other test the change reaches, so the heal is proved not to break them. It is a list to verify, not proof — open each `file:line`; add any test you find by hand that the list misses, never drop one. If the RCA has a Blast radius, the two lists should agree; say so or name the difference. If `npx igs-impact-map` is missing (tooling older than 0.2.0) or fails to build the map (exit 2 with a setup error), write `Impact map: not available — <reason>` and build the set by hand (grep the locator and method call sites up to the specs). An exit 2 that says "nothing matches" or "does not track" is different: the map has no answer for that item, which never means nothing is affected — say so and build the list by hand.
 
@@ -51,13 +51,13 @@ Run the static gate: `npx tsc --noEmit`, `npm run lint`, `bash audit/scripts/aut
 
 ## 4. Ship (static passes) — PR-only
 
-Commit to the story/fix branch: `fix(<App>): heal <TEST-ID> — <class> <one-line>`, with a body line `Re-run: <MTC-ID>, <MTC-ID>, …` naming the whole re-run set (§3). Push, open/update the PR. Report the Tier-check line, the change, static result, the re-run set with its spec paths, and that the **live re-run of that set is pending operator/CI**. Then `igs-review-test-scripts` (fresh session) + human approve.
+Commit to the story/fix branch: `fix(<App>): heal <TEST-ID> — <class> <one-line>`, with a body line `Re-run: <MTC-ID>, <MTC-ID>, …` naming the whole re-run set (§3). Then ask the operator before you push and open or update the PR (a subagent reports to its caller instead). Report the Tier-check line, the change, static result, the re-run set with its spec paths, and that the **live re-run of that set is pending operator/CI**. Then `igs-review-test-scripts` (fresh session) + human approve.
 
 ## 5. Two-strike escalation
 
 **Metrics.** When the heal runs for a story that keeps a `metrics.jsonl`, every attempt appends one row as `igs-author-test-scripts` §6 (`"task"` = the heal's task ID **exactly as `story.md`'s task list writes it**, e.g. `TASK-HEAL-10`, never `HEAL-<TEST-ID>`; if the list has no entry for this heal, STOP and ask the planner to add one first): timestamps stamped by command (ISO-8601 with `Z`), `model_suggested` / `model_actual` as model IDs, `attempt` one above the highest that task already has in `metrics.jsonl` (`TASK-FORMAT.md` §9), `outcome` `shipped`, `handoff` or `stopped` — a stopped or handed-off attempt leaves its row too. A `stopped` row carries a `failure_class` and no `t_commit` (`null`); `t_first_write` and `t_first_acceptance` are stamped by command when they happen, and a missed one stays `null` and is named in the report, never approximated.
 
-An honest attempt = apply + static verify + one targeted adjustment. After **2** failed attempts: save `<TEST-ID>-heal-attempt.patch`, revert to clean, write a `HANDOFF.md` (class + attempts + grounded diagnosis + do-not-retry), commit only the handoff + patch, push, STOP. Route: `CAPABILITY` → one tier up · the RCA itself looks wrong → **back to `igs-diagnose-failure`** · `ENVIRONMENT` → human.
+An honest attempt = apply + static verify + one targeted adjustment. After **2** failed attempts: save `<TEST-ID>-heal-attempt.patch`, revert to clean, write a `HANDOFF.md` (class + attempts + grounded diagnosis + do-not-retry), commit only the handoff + patch, ask the operator before you push (a subagent reports to its caller instead), STOP. Route: `CAPABILITY` → one tier up · the RCA itself looks wrong → **back to `igs-diagnose-failure`** · `ENVIRONMENT` → human.
 
 ## Absolute rules
 

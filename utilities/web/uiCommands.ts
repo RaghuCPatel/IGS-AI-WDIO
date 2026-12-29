@@ -1,5 +1,6 @@
-import { createAnthropicHealer } from "@igs/mobile-core/healing/anthropic";
-import { configureSelfHealing } from "@igs/mobile-wdio";
+// Importing /wdio registers self-healing with UICommands (mobile-common CW-032, healing 0.1.0).
+import { createAnthropicHealer } from "@igs/mobile-healing/anthropic";
+import { configureSelfHealing } from "@igs/mobile-healing/wdio";
 
 // Self-healing locators (decision A13): OFF by default. Turn it to "suggest" only after client /
 // security approval to send a screen's page source to an outside AI for this product

@@ -7,5 +7,6 @@ export * from "./log";
 export * from "./generateAndStore";
 export * from "./dateUtils";
 export * from "./timeUtils";
+export * from "./timeouts";
 export * from "./resolveTestData";
 export type * from "./businessFunction";

@@ -23,6 +23,7 @@ import { createWdioConfig } from "@igs/mobile-wdio";
 import { androidCapabilities } from "./android.capabilities";
 import { cloudCapabilities } from "./cloud.capabilities";
 import { iosCapabilities } from "./ios.capabilities";
+import { RUN_TIMEOUTS } from "./runTimeouts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -32,6 +33,8 @@ export const config = createWdioConfig({
   // Each it() title starts with its test case ID, e.g. "[PROJ-12-TC01]: Login with valid credentials" (or the older "[TC001] …").
   testId: /\[(?:[A-Z][A-Z0-9]*-\d+-)?TC\d+\]/,
   capabilities: { android: androidCapabilities, ios: iosCapabilities, cloud: cloudCapabilities },
-  timeouts: { test: 360000, waitfor: 10000 },
+  timeouts: { test: RUN_TIMEOUTS.test, waitfor: RUN_TIMEOUTS.waitfor },
+  waitTimeouts: RUN_TIMEOUTS.waitTimeouts,
+  retries: RUN_TIMEOUTS.retries,
   local: { appiumPort: 4723, freeStaleAppiumPort: true },
 });

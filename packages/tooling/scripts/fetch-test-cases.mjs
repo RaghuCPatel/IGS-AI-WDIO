@@ -119,28 +119,32 @@ async function fetchOne(key) {
   return same(before) === same(text) ? `same     ${file}` : `updated  ${file} (changed in Zephyr)`;
 }
 
-let failed = 0;
-const all = [...keys];
-try {
+/** Fetch every asked-for case; throws at the end if any of them could not be fetched. */
+async function fetchAll() {
+  const all = [...keys];
   if (folder) {
     for (const c of await zephyr.listTestCasesInFolder(folder))
       if (!all.includes(c.key)) all.push(c.key);
     log.info(`Folder "${folder}": ${all.length - keys.length} case(s).`);
   }
+  let failed = 0;
+  for (const key of all) {
+    try {
+      log.info(await fetchOne(key));
+    } catch (e) {
+      failed++;
+      log.error(`${key}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  if (failed) throw new Error(`${failed} of ${all.length} case(s) not fetched.`);
+  log.info(`Done: ${all.length} case(s) in ${outDir}.`);
+}
+
+// After a request, set the exit code and let Node end by itself (as igs-fetch-jira-story does):
+// process.exit() while fetch's sockets are closing can crash Node on Windows (0xC0000409).
+try {
+  await fetchAll();
 } catch (e) {
   log.error(e instanceof Error ? e.message : String(e));
-  process.exit(1);
+  process.exitCode = 1;
 }
-for (const key of all) {
-  try {
-    log.info(await fetchOne(key));
-  } catch (e) {
-    failed++;
-    log.error(`${key}: ${e instanceof Error ? e.message : String(e)}`);
-  }
-}
-if (failed) {
-  log.error(`${failed} of ${all.length} case(s) not fetched.`);
-  process.exit(1);
-}
-log.info(`Done: ${all.length} case(s) in ${outDir}.`);

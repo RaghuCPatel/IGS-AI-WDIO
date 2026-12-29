@@ -1,0 +1,57 @@
+version: 0.1
+
+# AWS Device Farm test spec for iOS runs (PLATFORM=ios in scripts/run-devicefarm.ts).
+# Android runs use testspec.yaml. Unverified until the first iOS run (STATUS K2): compare with the
+# default iOS Appium Node.js spec in the Device Farm console if a phase fails.
+
+phases:
+  install:
+    commands:
+      - node --version
+      - npm --version
+      # Install project dependencies (node_modules excluded from bundle - platform-specific).
+      # `npm ci`: exactly the versions in the bundled package-lock.json. --ignore-scripts skips
+      # husky (no .git in the bundle), so the shared workspace packages are built explicitly.
+      - npm ci --ignore-scripts --no-audit --no-fund
+      - npm run build:packages
+      # Device Farm's pre-installed Appium and its XCUITest driver
+      - which appium
+      - appium --version
+      - appium driver list --installed || true
+      # Device Farm's prebuilt WebDriverAgent for Appium 2 / XCUITest driver; the older variable is
+      # the fallback. config/wdio.devicefarm.conf.ts passes it as appium:derivedDataPath.
+      - >-
+        if [ -n "$DEVICEFARM_WDA_DERIVED_DATA_PATH_V8" ]; then
+          export DEVICEFARM_WDA_DERIVED_DATA_PATH=$DEVICEFARM_WDA_DERIVED_DATA_PATH_V8;
+        fi
+      - echo "WDA derived data $DEVICEFARM_WDA_DERIVED_DATA_PATH"
+
+  pre_test:
+    commands:
+      - echo "Device $DEVICEFARM_DEVICE_NAME iOS $DEVICEFARM_DEVICE_OS_VERSION udid $DEVICEFARM_DEVICE_UDID"
+      - echo "App path $DEVICEFARM_APP_PATH"
+      # Start Device Farm pre-installed Appium in background on port 4723
+      - appium --base-path / --port 4723 --log-timestamp --log-no-colors --log /tmp/appium.log &
+      - echo "Appium starting in background..."
+      # Wait up to 60s for Appium to accept connections
+      - >-
+        for i in $(seq 1 30); do
+          curl -sf http://127.0.0.1:4723/status > /dev/null 2>&1 && echo "Appium ready after $((i*2))s" && break;
+          echo "Waiting for Appium attempt $i/30";
+          sleep 2;
+        done
+      - curl -s http://127.0.0.1:4723/status || true
+
+  test:
+    commands:
+      - cd $DEVICEFARM_TEST_PACKAGE_PATH
+      - node --version
+      - npx wdio run config/wdio.devicefarm.conf.ts
+
+  post_test:
+    commands:
+      - echo "Tests completed"
+      - cat /tmp/appium.log || true
+
+artifacts:
+  - $DEVICEFARM_LOG_DIR

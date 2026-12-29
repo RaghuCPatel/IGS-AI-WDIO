@@ -5,6 +5,8 @@
  *
  * Per worker: the first test event starts the run cycle (or picks up `ZEPHYR_CYCLE_KEY`); a test
  * start adds its case as Not Executed → In Progress; pass / fail / skip posts the final status.
+ * A retried test (mocha `retries`) keeps the one execution: a failed attempt posts nothing, the
+ * next attempt's start adds no second one, and only the last attempt's result is posted.
  * WDIO calls reporter hooks without awaiting them, so every post goes into one queue, in event
  * order, and `isSynchronised` stays false until the queue is empty: WDIO then waits for the
  * last posts (up to its `reporterSyncTimeout`) before the worker exits.
@@ -60,20 +62,29 @@ export class ZephyrReporter extends WDIOReporter {
       });
   }
 
+  /** Tests started and not yet finished: a start for one of them is a retry's next attempt. */
+  private readonly inProgress = new Set<string>();
+
   onTestStart(test: TestStats): void {
-    this.enqueue(() => this.helper.addAndMarkInProgress(titleOf(test)));
+    const title = titleOf(test);
+    if (this.inProgress.has(title)) return; // a retry: its execution is already In Progress
+    this.inProgress.add(title);
+    this.enqueue(() => this.helper.addAndMarkInProgress(title));
   }
 
   onTestPass(test: TestStats): void {
+    this.inProgress.delete(titleOf(test));
     this.enqueue(() => this.helper.postResult(titleOf(test), "passed"));
   }
 
   onTestFail(test: TestStats): void {
+    this.inProgress.delete(titleOf(test));
     const error = test.error?.message ?? test.errors?.[0]?.message ?? "";
     this.enqueue(() => this.helper.postResult(titleOf(test), "failed", error));
   }
 
   onTestSkip(test: TestStats): void {
+    this.inProgress.delete(titleOf(test));
     this.enqueue(() => this.helper.postResult(titleOf(test), "skipped"));
   }
 }

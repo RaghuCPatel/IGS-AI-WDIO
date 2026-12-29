@@ -171,12 +171,14 @@ merge; AGENTS.md → Git)
 | R12 | **No `.only`**                    | NEVER commit `it.only` / `describe.only`. Use `TC_GREP` / `TC_SPEC` for isolated runs. (Audit C12.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | YES                |
 | R13 | **No Tautological Asserts**       | Never assert a constant against itself. Assert actual BF output. (Audit C1.2 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | YES                |
 | R14 | **No success-flag asserts**       | Never assert `String(result.success)`. BFs must return actual UI values (toast text, field text). (Audit C1.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                                                                            | YES                |
-| R15 | **No `success: false` returns**   | BFs must NOT return `{ success: false }` in catch blocks, and no `catch { return false }` anywhere. Let errors propagate with stack traces. (Audit C2.2 and C2.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                         | YES                |
+| R15 | **No `success: false` returns**   | BFs must NOT return `{ success: false }` in catch blocks, and no `catch { return false }` or `.catch(() => false)` anywhere. Let errors propagate with stack traces. (Audit C2.2 and C2.1 BLOCK)                                                                                                                                                                                                                                                                                                                                                                                                         | YES                |
 | R16 | **No session/auth commits**       | Never commit a file that holds a logged-in session state (a saved session, a token store, an app-data snapshot). Whether the repo keeps sessions at all is its own decision (`audit/AuthHandling.md` where the repo has one); until it chooses one, every test signs in through the app.                                                                                                                                                                                                                                                                                                                                                         | YES                |
 | R17 | **Function Documentation Header** | Every new Page Object or Business Function method/function MUST have a JSDoc block directly above it: a one-line description, `@author`, `@created` (`YYYY-MM-DD`), and one `@param` per parameter (WDIO Page Objects/Business Functions take no `page` param — WDIO's `browser`/`$`/`$$` are ambient globals, so skip that line). See the template below. `@author` is a person, never a model (where the name comes from: below the template). (Header shape enforced by review; a model name in `@author` is blocked by `automation-review.sh` C13.6.)                                                                                                                                      | YES                |
 | R18 | **One step per manual step**      | Every action and check in an `it()` is inside `step("Step n — <manual step title>", …)` from `@wdio/allure-reporter`, or `step("Steps a–b — <titles>", …)` when one Business Function call covers several manual steps. Titles are copied from the manual case's `### Step n — …` headings. A `beforeEach` precondition is not a manual step. See §7.3.1. (Review C10.2; the run analyzer reports `NO_MANUAL_STEP`.)                                                                                                                                                            | YES                |
 | R19 | **Traceable checks**              | Assign each Business Function result to a variable (`const out = await executeX(…)`) and assert its fields; a value a later step checks is `return`ed from the step that read it. Never inline a BF call inside an assertion. Assertion labels start with the step: `"Step 3: …"`. See §7.3.1. (The run analyzer reports `NO_BF_CONTEXT`.)                                                                                                                                                                                                                                      | YES                |
 | R20 | **Title = Zephyr key + test case ID** | One `it()` per manual case, titled `[<MTC-ID>]: <title> @<App>`, or `[T####] [<MTC-ID>]: <title> @<App>` once the case has a Zephyr key: the key **without** its project prefix (`PROJ-T1234` → `[T1234]`), **first** — the Zephyr reporter reads the key only from the title's first brackets and adds `ZEPHYR_PROJECT_KEY` itself, so a title without the key sends no result to Zephyr. Its JSON scenario `id` is the MTC-ID, its `zephyrKey` the full key. (`--check-conventions` error; the run analyzer reports `NO_MTC_ID`.)                                                                                                                                                                                                                                                                                                                                                                                                    | YES                |
+| R21 | **Named waits and budgets**      | A wait (an element, screen, dialog or sync) and a test budget are named, never a number of milliseconds. Waits: the shared tiers `waitTimeout("short" \| "standard" \| "extended" \| "slow" \| "long")` (5 / 10 / 15 / 20 / 30 s by default) from `@igs/mobile-core/timeouts`, or the repo's own named waits for longer ones; a test budget above the config default: the repo's named budgets. Never `waitForDisplayed({ timeout: 15000 })`, `timeoutMs = 30000` or `this.timeout(420000)`. The repo names its waits, budgets and checks in `apps/<App>/app-knowledge.md` §5. Applies to new and changed code (`AGENTS.md` rule 5). | YES                |
+| R22 | **Two reporting channels**       | `step()` from `@wdio/allure-reporter` is the test's story: one per manual step (R18), named from the case, so a reader follows the report as the case. `log.*` (`@igs/mobile-core/log`, or the `utilities/utils/log` shim) is for diagnostics only: a generated value (an ID, an email), what a Business Function or utility decided, the context of an error in a `catch`. A Business Function logs its outcome once, before it returns: `` log.debug(`<function name>: ${message}`) `` (its `message`, never its input, which can hold a typed password); its actions are already logged by `UICommands` and its call by the step. Never in a Page Object (R10), never `console.*`, never a secret: the logger masks values under password / token / secret / key names, Bearer tokens and JWTs as a safety net, not a licence. Each log line carries the worker and the test's ID, so it can be traced. Applies to new and changed code (`AGENTS.md` rule 5). | YES                |
 
 **R17 template — Business Function:**
 
@@ -191,6 +193,11 @@ merge; AGENTS.md → Git)
 export async function executeExampleContactFormCreate(
   input: CreateContactInput,
 ): Promise<CreateContactOutput> {
+  // … the Page Object calls, and the actual values read back …
+  const message = `Contact created: ${successMessage}`;
+  log.debug(`executeExampleContactFormCreate: ${message}`); // R22: the outcome, never the input
+  return { successMessage, message };
+}
 ```
 
 **R17 template — Page Object method:**
@@ -223,7 +230,7 @@ async fillContactName(firstName: string, lastName: string): Promise<void> {
 ├────────────────────────────────────────────────────────────────────────────┤
 │  LAYER 2: BUSINESS FNs   apps/<App>/businessFunction/<domain>/<n>.ts       │
 │  ────────────────────────────────────────────────────────────────────────  │
-│  CAN import: Page Objects (same app), global `browser` type                │
+│  CAN import: Page Objects (same app), global `browser` type, log (R22)     │
 │  CANNOT use: $(), $$(), .click(), .setValue(), hardcoded data              │
 │  MUST define: Input/Output types inline (no separate DTO files)            │
 │  MUST return: Typed result object (never void for execute functions)       │
@@ -546,6 +553,8 @@ adjust the `../` count to the real folder depth.
 
 ```typescript
 // apps/<App>/pageObjects/contactForm/ExampleDatabaseContactFormPage.ts
+import { waitTimeout } from "@igs/mobile-core/timeouts";
+
 import { getPlatform } from "../../../../utilities/utils/PlatformHelper";
 import { UICommands } from "../../../../utilities/web/uiCommands";
 
@@ -638,7 +647,7 @@ export class ExampleDatabaseContactFormPage {
    * @param timeout - Longest wait for the alert, in ms
    * @returns the alert's text, trimmed
    */
-  async getAlertMessage(timeout = 15000): Promise<string> {
+  async getAlertMessage(timeout = waitTimeout("extended")): Promise<string> {
     await UICommands.genericWaitForDisplayed(this.alertLocator, timeout, "Wait for alert");
     return (await this.alertLocator.getText()).trim();
   }
@@ -735,10 +744,12 @@ export async function executeExampleContactListManagement(
 - **No `success: boolean` field in output** — return actual UI values (toast text, counts, field
   values). The test layer decides whether those values match expectations.
 - BFs can compose multiple Page Objects and other BFs for multi-step workflows.
-- Use `log.info()` from `utilities/utils/log` (a shim over `@igs/mobile-core/log`, added
+- Use `log` from `@igs/mobile-core/log` (or the `utilities/utils/log` shim, added
   when first needed) instead of `console.log` — sparingly, only for
   generated-data confirmations and error context, not per-step narration (`UICommands`
-  descriptions already cover that via Allure).
+  descriptions already cover that via Allure). One line per Business Function: its outcome at
+  debug level before it returns, `` log.debug(`<function name>: ${message}`) ``, never its input
+  (R22).
 
 ### 7.2.1 No False Pass Rule — Return Types by Layer
 
@@ -807,7 +818,7 @@ async selectModule(moduleName: string): Promise<void> {
  */
 async selectModuleAndGetTitle(moduleName: string): Promise<string> {
   await UICommands.genericClick(this.moduleTab(moduleName), `Select module: ${moduleName}`);
-  await UICommands.genericWaitForDisplayed(this.screenTitle, 10000, `Wait for ${moduleName} screen`);
+  await UICommands.genericWaitForDisplayed(this.screenTitle, waitTimeout("standard"), `Wait for ${moduleName} screen`);
   return (await UICommands.genericGetText(this.screenTitle, "Read the screen title")).trim();
 }
 
@@ -1089,7 +1100,7 @@ step for what it is ("Enter the PIN") so a reader sees it was masked on purpose.
 
 **Never `driver.pause()` for a loader** — use `genericWaitForLoaderGone`. Use
 `genericIsDisplayedWithin` for an optional dialog or the §10.2 concurrent alert check, never a
-`try { … } catch { return false }` (audit C2.1 blocks that). A catch that returns `false` only for
+`try { … } catch { return false }` or `.catch(() => false)` (audit C2.1 blocks both). A catch that returns `false` only for
 the one expected timeout and rethrows everything else is not a swallow — the gate skips a catch
 block that throws — but `genericIsDisplayedWithin` already does that.
 
@@ -1125,7 +1136,7 @@ a real gate (form load, drawer open) rather than relying on the implicit default
 ```typescript
 // ✅ CORRECT
 async fillContactForm(firstName: string, lastName: string): Promise<void> {
-  await UICommands.genericWaitForDisplayed(this.firstNameInput, 10000, 'Wait for Contact Form to load');
+  await UICommands.genericWaitForDisplayed(this.firstNameInput, waitTimeout("standard"), 'Wait for Contact Form to load');
   await UICommands.genericSetValue(this.firstNameInput, firstName, 'Fill first name');
   await UICommands.genericSetValue(this.lastNameInput, lastName, 'Fill last name');
   await UICommands.genericClick(this.saveButton, 'Click save');
@@ -1133,11 +1144,11 @@ async fillContactForm(firstName: string, lastName: string): Promise<void> {
 
 // ❌ WRONG — redundant repeated waits, slows execution
 async fillContactForm(firstName: string, lastName: string): Promise<void> {
-  await UICommands.genericWaitForDisplayed(this.firstNameInput, 10000, 'Wait for first name');
+  await UICommands.genericWaitForDisplayed(this.firstNameInput, waitTimeout("standard"), 'Wait for first name');
   await UICommands.genericSetValue(this.firstNameInput, firstName, 'Fill first name');
-  await UICommands.genericWaitForDisplayed(this.lastNameInput, 10000, 'Wait for last name');
+  await UICommands.genericWaitForDisplayed(this.lastNameInput, waitTimeout("standard"), 'Wait for last name');
   await UICommands.genericSetValue(this.lastNameInput, lastName, 'Fill last name');
-  await UICommands.genericWaitForDisplayed(this.saveButton, 10000, 'Wait for save');
+  await UICommands.genericWaitForDisplayed(this.saveButton, waitTimeout("standard"), 'Wait for save');
   await UICommands.genericClick(this.saveButton, 'Click save');
 }
 ```
@@ -1306,7 +1317,7 @@ get alertLocator() {
  * @param timeout - Longest wait for the alert, in ms
  * @returns the alert's text, trimmed
  */
-async getAlertMessage(timeout = 15000): Promise<string> {
+async getAlertMessage(timeout = waitTimeout("extended")): Promise<string> {
   await UICommands.genericWaitForDisplayed(this.alertLocator, timeout, 'Wait for alert');
   return (await this.alertLocator.getText()).trim();
 }
@@ -1316,7 +1327,7 @@ async getAlertMessage(timeout = 15000): Promise<string> {
 
 ```typescript
 await VisitsPage.clickSaveButton();
-const message = await VisitsPage.getAlertMessage(15000);
+const message = await VisitsPage.getAlertMessage(waitTimeout("extended"));
 return { message, timestamp: new Date().toISOString() }; // the test asserts on `message`
 ```
 
@@ -1342,7 +1353,7 @@ whole `Promise.all`), then read the one that is shown:
  * @created 2026-09-18
  * @param timeout - Longest wait for either message, in ms
  */
-async getSaveOutcome(timeout = 5000): Promise<string> {
+async getSaveOutcome(timeout = waitTimeout("short")): Promise<string> {
   const [success, duplicate] = await Promise.all([
     UICommands.genericIsDisplayedWithin(this.successMessage, timeout, "Success message shown?"),
     UICommands.genericIsDisplayedWithin(this.duplicateError, timeout, "Duplicate error shown?"),
@@ -1542,17 +1553,24 @@ What the factory sets (not edited in the repo):
   at a time **on** a device (`wdio:maxInstances: 1`). Local devices share the work: several spec
   files round-robin, or one spec's tests by `testId`. BrowserStack devices are a matrix — each
   runs every spec.
-- Connection retries (`connectionRetryTimeout`, `connectionRetryCount`); no `specFileRetries`
+- Connection retries (`connectionRetryTimeout`, `connectionRetryCount`); no `specFileRetries`.
+  Test retries: the factory's `retries` option (mocha `retries`, 0 to 3, default 0). A retry
+  reruns `beforeEach`, not `before`, so a test's preconditions (reset, sign-in) belong in
+  `beforeEach`. A pass on a retry is **flaky**, not a pass (`npm run report:analyze`). A spec
+  that must not repeat (it counts towards an account lockout) sets `this.retries(0)` in its
+  `describe(function () { … })`.
 - **No headless-browser concept** — this drives real/emulated mobile devices via Appium, not a
   headless browser instance
-- `framework: 'mocha'`, `mochaOpts: { ui: 'bdd', timeout }` (+ `grep` per device when splitting)
+- `framework: 'mocha'`, `mochaOpts: { ui: 'bdd', timeout }` (+ `retries` when set, + `grep` per
+  device when splitting)
 - reporters: `spec`, `allure` (`allure-results` under the repo root; Environment lists the
   execution mode, platform and every device), plus `ZephyrReporter` when `ZEPHYR_ENABLED=true`
 - each test gets `device` / `udid` / `os_version` labels, its console output (including `log.*`)
   as a "Console Log" attachment, and a screenshot when it fails
 - `services`: `appium` locally; `browserstack` when `EXECUTION_ENV=cloud` (the factory's only
   cloud — it fails early without `BROWSERSTACK_USERNAME` / `BROWSERSTACK_ACCESS_KEY` or with a
-  device that has no app URL); plus `SoftAssertionService`. Another device farm (e.g. AWS Device
+  device that has no app URL); plus `RetrySafeSoftAssertionService` (expect-webdriverio's
+  `SoftAssertionService`, with each retry attempt starting clean). Another device farm (e.g. AWS Device
   Farm) needs a repo config written without the factory; `tech-stack.md` lists it.
 - `onPrepare` clears `allure-results/`; when `local.freeStaleAppiumPort` is `true` and the run is
   not a cloud run, it also stops a leftover **Appium** process listening on the Appium port, on
@@ -1560,7 +1578,8 @@ What the factory sets (not edited in the repo):
 
 **Self-healing locators** (decision A13) are off by default in `@igs/mobile-wdio`;
 each repo turns them on in `utilities/web/uiCommands.ts`, and its mode is in its
-`tech-stack.md`. **CI runs at most `suggest`**: a missing element still fails the step, and the
+`tech-stack.md`. Leave the mode `off` until the team's security approval for self-healing is
+recorded (healing sends screen content to an AI service). **CI runs at most `suggest`**: a missing element still fails the step, and the
 run attaches a verified replacement locator to check (`igs-diagnose-failure` reads it). `heal` is a
 local-only override (`IGS_SELF_HEALING_MODE=heal`) and is never committed (C1.6 BLOCK) — a
 healed pass ran on a locator the Page Object doesn't have.
@@ -1671,6 +1690,7 @@ still required — it is what `TC_GREP` can select on and what the audit's tag c
 
 ### Resilience
 
+- [ ] Every wait and test budget is named, never a number of milliseconds (R21)
 - [ ] Result/alert detection has a platform-keyed locator (Section 7.1) and a single bounded wait (Section 10.2) — never sequential unbounded waits
 - [ ] Two possible outcomes are checked with `genericIsDisplayedWithin`, not getters that throw (Section 10)
 - [ ] BF `execute*` functions let errors propagate (no try/catch returning error output as a fake success)
@@ -1690,8 +1710,8 @@ still required — it is what `TC_GREP` can select on and what the audit's tag c
 
 - [ ] No `String(result.success)` assertions (C1.1)
 - [ ] No tautological assertions (C1.2)
-- [ ] Self-healing mode `heal` never committed — `suggest` only (C1.6)
-- [ ] No `catch { return false }` swallowing failures (C2.1; a catch block that also throws is not
+- [ ] Self-healing mode `heal` never committed — `off`, or `suggest` once approved (C1.6)
+- [ ] No `catch { return false }` or `.catch(() => false)` swallowing failures (C2.1; a catch block that also throws is not
       counted). A sanctioned exception carries
       `audit-allow: C2.1 — <reason>` on the `return false` line
 - [ ] No BF returning `{ success: false }` in catch blocks (C2.2)
@@ -1711,6 +1731,7 @@ still required — it is what `TC_GREP` can select on and what the audit's tag c
 - [ ] Tag casing is canonical: `@<App>` (C9.2); no redundant `@e2e` tag (C9.4)
 - [ ] Size budgets: spec ≤ 300 lines, each `step()` ≤ 50 and ≤ 50 lines outside the steps, other source ≤ 400 (C10.1). A test with one step per manual step is as long as its case — never merge steps to fit
 - [ ] `.igs-usage/` run data not committed — only `rates.json` (C11.4)
+- [ ] `.igs-healing/` run data not committed (C11.6)
 - [ ] Never log a secret's value (C11.5)
 - [ ] No `any` type annotations (C12.3)
 - [ ] A spec with `it()` blocks has at least one assertion (C1.3)
@@ -1738,7 +1759,7 @@ passes first time. The mobile gate differs from the web one where noted.
 | --------- | ----- | ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
 | **C1.1**  | BLOCK | `String(result.success)` — asserting a BF's own success flag       | Return actual UI values from the BF; assert those                          |
 | **C1.2**  | BLOCK | A constant asserted against itself                                 | Assert BF output against the expected value                                |
-| **C1.6**  | BLOCK | Self-healing mode `heal` committed                                 | Commit `suggest`; `heal` is a local-only override                          |
+| **C1.6**  | BLOCK | Self-healing mode `heal` committed                                 | Commit `off`, or `suggest` once approved; `heal` is local only             |
 | **C2.1**  | BLOCK | `catch { return false }` (a WARN in the web gate)                  | Let the WebdriverIO error propagate; actions return `void`                 |
 | **C2.2**  | BLOCK | A BF returning `{ success: false }` from a catch                   | Let errors propagate                                                       |
 | **C3.1**  | BLOCK | `$()`, `$$()`, `.click()`, `.setValue()` … in a spec               | Move it to a Page Object; call it through a BF                             |
@@ -1757,6 +1778,7 @@ passes first time. The mobile gate differs from the web one where noted.
 | **C10.1** | WARN  | A file over its size budget (spec > 300 lines, other source > 400); in review also a `step()` over 50 lines | Split it; move repeated test bodies into a helper — never merge manual steps to fit |
 | **C11.4** | WARN  | `.igs-usage/` run data tracked                                   | Keep it gitignored; only `rates.json` belongs in git                       |
 | **C11.5** | WARN  | A secret's value in a log call                                     | Log that the step happened, never the value                                |
+| **C11.6** | WARN  | `.igs-healing/` run data tracked                                 | Gitignore it; it holds screen text and screenshots                         |
 | **C12.3** | WARN  | An `any` type annotation                                           | A specific type or `Record<string, unknown>`                               |
 
 **Not run by the script here:** C4.2 (network-idle style waits), C5.5 (session files — no session
@@ -1857,7 +1879,7 @@ Standard TypeScript hygiene, unaffected by framework choice:
 await browser.pause(3000);
 
 // ✅ CORRECT — element-based wait, through UICommands (in a Page Object)
-await UICommands.genericWaitForDisplayed(this.saveButton, 10000, "Wait for Save");
+await UICommands.genericWaitForDisplayed(this.saveButton, waitTimeout("standard"), "Wait for Save");
 ```
 
 `waitForClickable()` works only in web views: on a native screen WDIO throws "The

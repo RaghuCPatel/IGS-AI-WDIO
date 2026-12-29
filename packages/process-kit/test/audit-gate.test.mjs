@@ -1,72 +1,14 @@
-// Runs the rendered WebdriverIO audit gate in throwaway git repos to prove how "changed" mode
-// picks its files (decision A11): staged first; else working-tree changes including new
-// untracked files; else the branch diff vs $REVIEW_BASE, origin/HEAD, origin/master or
-// origin/main — and with no base it exits 2 instead of passing on nothing.
-// Run: npm test -w @igs/mobile-kit (needs git and bash on PATH).
+// Runs the rendered WebdriverIO audit gate in throwaway git repos: what its individual checks block
+// or warn on (C1.x, C2.1, C3.1, C4.1, C7.x, C9.2, C11.5, audit-allow). How "changed" mode picks
+// its files, and C13.6, are in audit-gate.modes.test.mjs (split for size, IGS review AR-165,
+// AR165-029). Run: npm test -w @igs/mobile-kit (needs git and bash on PATH).
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-const ROOT = path.join(import.meta.dirname, "..");
-const SYNC = path.join(ROOT, "bin", "sync-kit.mjs");
+import { makeRepo, write, gate, renderGate } from "./auditGateRepo.mjs";
 
-/** Render `examples/<name>.framework.config.json` and return the gate script's text. */
-const renderGate = (name) => {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "gate-render-"));
-  execFileSync(process.execPath, [
-    SYNC,
-    "--config",
-    path.join(ROOT, "examples", `${name}.framework.config.json`),
-    "--out",
-    out,
-  ]);
-  const text = fs.readFileSync(path.join(out, "audit", "scripts", "automation-review.sh"), "utf8");
-  fs.rmSync(out, { recursive: true, force: true });
-  return text;
-};
-
-const gates = {
-  webdriverio: { script: renderGate("igs-mobile"), utilities: "utilities" },
-};
-
-/** A git repo with the gate and one committed business function. */
-const makeRepo = (runner) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `gate-${runner}-`));
-  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
-  git("init", "-q", "-b", "master");
-  git("config", "user.name", "probe");
-  git("config", "user.email", "probe@example.invalid");
-  git("config", "commit.gpgsign", "false");
-  fs.mkdirSync(path.join(dir, "audit", "scripts"), { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, "audit", "scripts", "automation-review.sh"),
-    gates[runner].script,
-  );
-  fs.mkdirSync(path.join(dir, "apps", "X", "businessFunction"), { recursive: true });
-  fs.writeFileSync(
-    path.join(dir, "apps", "X", "businessFunction", "a.ts"),
-    "export const a = 1;\n",
-  );
-  git("add", "-A");
-  git("commit", "-q", "-m", "base");
-  return { dir, git };
-};
-const write = (dir, rel, text) => {
-  fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-  fs.writeFileSync(path.join(dir, rel), text);
-};
-const gate = (dir, env = {}, mode = "changed") => {
-  const r = spawnSync("bash", ["audit/scripts/automation-review.sh", mode], {
-    cwd: dir,
-    encoding: "utf8",
-    env: { ...process.env, REVIEW_BASE: "", ...env },
-  });
-  const reviewed = Number(/Files under review: (\d+)/.exec(r.stdout)?.[1] ?? 0);
-  return { status: r.status, reviewed, out: r.stdout + r.stderr };
-};
 // C9.2: case-variants of the canonical tags (igs-mobile example config:
 // @SampleApp plus @smoke/@P0/@P1/@P2) are flagged; the exact form, a longer word and a
 // suppressed line are not.
@@ -264,6 +206,37 @@ test("webdriverio: C2.1 blocks return false inside a catch block, naming file:li
   assert.match(block, /SavePage\.ts:12:/);
 });
 
+// C2.1: the promise short forms hide the same failures as a catch block that returns false.
+test("webdriverio: C2.1 blocks .catch(() => false), also over several lines", () => {
+  const { dir } = makeRepo("webdriverio");
+  write(
+    dir,
+    "apps/X/pageObjects/Banner.ts",
+    [
+      "export const a = (w: Promise<void>) => w.then(() => true).catch(() => false);",
+      "export const b = (w: Promise<void>) =>",
+      "  w.then(() => true).catch(",
+      "    (error: unknown) => false,",
+      "  );",
+      "export const c = (w: Promise<boolean>) => w.catch(async e => { return false; });",
+      "// never .catch(() => false)",
+      "export const d = (w: Promise<void>) => w.catch(() => falseValue);",
+      "export const e = (w: Promise<boolean>) => w.catch(rethrowUnlessTimeout);",
+      "export const f = (w: Promise<boolean>) => w.catch(() => false); // audit-allow: C2.1 — why",
+      "",
+    ].join("\n"),
+  );
+  write(dir, "apps/X/pageObjects/Next.ts", "export const g = 1;\n");
+  const r = gate(dir);
+  assert.equal(r.status, 1, r.out);
+  const block = checkBlock(r.out, "C2.1");
+  assert.deepEqual(
+    [...block.matchAll(/(\w+\.ts):(\d+):/g)].map((m) => `${m[1]}:${m[2]}`),
+    ["Banner.ts:1", "Banner.ts:4", "Banner.ts:6"],
+    r.out,
+  );
+});
+
 test("webdriverio: C2.1 ignores return false outside a catch, and rethrowing catches", () => {
   const { dir } = makeRepo("webdriverio");
   write(
@@ -447,138 +420,58 @@ test("webdriverio: C2.1 honours audit-allow on the return false line", () => {
   assert.match(r.out, /Suppressed \(audit-allow\): 1/);
 });
 
-// C13.6 (R17): @author names the person who directed the session; a model or tool name blocks,
-// in any app file, while a person's name (even one containing a model word inside it) passes.
-for (const runner of Object.keys(gates)) {
-  test(`${runner}: C13.6 blocks a model named as @author, passes a person`, () => {
-    const { dir } = makeRepo(runner);
-    write(
-      dir,
-      "apps/X/businessFunction/m.ts",
-      "/**\n * Does m.\n * @author Claude Haiku 4.5\n */\n",
-    );
-    write(dir, "apps/X/pageObjects/XPage.ts", "/**\n * Does p.\n * @author GitHub Copilot\n */\n");
-    write(
-      dir,
-      "apps/X/businessFunction/p.ts",
-      "/**\n * Does p.\n * @author Raghu P\n * @author Opusova Jane\n */\n",
-    );
-    const r = gate(dir);
-    assert.equal(r.status, 1, r.out);
-    assert.match(r.out, /C13\.6\] MUST FIX .*\(2 hit\(s\)\)/);
-    assert.match(r.out, /m\.ts:3:/);
-    assert.match(r.out, /XPage\.ts:3:/);
-    assert.doesNotMatch(r.out, /p\.ts:/);
-  });
-}
+// AR165-031: C5.5 checks the session-state paths framework.config.json names
+// (audit.sessionStateGlob; the capture-mobile example names `(^|/)\.state/`); a repo that names
+// none is told it is unchecked. C10.3 warns on a spec with no beforeEach that resets the app.
+test("webdriverio: C5.5 blocks a staged session-state file the config names", () => {
+  const { dir } = makeRepo("webdriverio");
+  write(dir, "apps/X/.state/vfeToken.json", `{"token":"x"}\n`);
+  const r = gate(dir);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /\[C5\.5\] MUST FIX/);
+  assert.match(r.out, /apps\/X\/\.state\/vfeToken\.json/);
+});
 
-// A BLOCK violation (C1.1: asserting a self-reported success flag).
-const violation = `export const v = String(loginResult.success);\n`;
+test("webdriverio: C5.5 with no session-state paths set is reported as unchecked, not as a pass", () => {
+  const { dir } = makeRepo("webdriverio");
+  fs.writeFileSync(
+    path.join(dir, "audit", "scripts", "automation-review.sh"),
+    renderGate("example-with-options"),
+  );
+  write(dir, "apps/X/.state/vfeToken.json", `{"token":"x"}\n`);
+  const r = gate(dir);
+  assert.doesNotMatch(r.out, /\[C5\.5\] MUST FIX/);
+  assert.match(r.out, /\[C5\.5\] SKIPPED — no session-state paths set/);
+});
 
-for (const runner of Object.keys(gates)) {
-  test(`${runner}: a staged file is reviewed`, () => {
-    const { dir, git } = makeRepo(runner);
-    write(dir, "apps/X/businessFunction/b.ts", "export const b = 2;\n");
-    git("add", "-A");
-    const r = gate(dir);
-    assert.equal(r.status, 0, r.out);
-    assert.equal(r.reviewed, 1);
-  });
-
-  test(`${runner}: a new untracked file is reviewed — and a violation in it blocks`, () => {
-    const { dir } = makeRepo(runner);
-    write(dir, "apps/X/businessFunction/new.ts", violation);
-    const r = gate(dir);
-    assert.equal(r.status, 1, r.out);
-    assert.equal(r.reviewed, 1);
-    assert.match(r.out, /C1\.1/);
-  });
-
-  test(`${runner}: clean tree, no base anywhere → exit 2, never a PASS on nothing`, () => {
-    const { dir } = makeRepo(runner);
-    const r = gate(dir);
-    assert.equal(r.status, 2, r.out);
-    assert.match(r.out, /No base ref/);
-    assert.doesNotMatch(r.out, /REVIEW_RESULT: PASS/);
-  });
-
-  test(`${runner}: REVIEW_BASE that doesn't exist → exit 2`, () => {
-    const { dir } = makeRepo(runner);
-    const r = gate(dir, { REVIEW_BASE: "origin/no-such-branch" });
-    assert.equal(r.status, 2, r.out);
-    assert.match(r.out, /'origin\/no-such-branch' not found/);
-  });
-
-  test(`${runner}: REVIEW_BASE → the branch diff is reviewed`, () => {
-    const { dir, git } = makeRepo(runner);
-    const base = git("rev-parse", "HEAD").trim();
-    write(dir, "apps/X/businessFunction/c.ts", violation);
-    git("add", "-A");
-    git("commit", "-q", "-m", "change");
-    const r = gate(dir, { REVIEW_BASE: base });
-    assert.equal(r.status, 1, r.out);
-    assert.equal(r.reviewed, 1);
-  });
-
-  test(`${runner}: no REVIEW_BASE → the remote default branch (origin/HEAD)`, () => {
-    const { dir, git } = makeRepo(runner);
-    const remote = fs.mkdtempSync(path.join(os.tmpdir(), "gate-remote-"));
-    execFileSync("git", ["init", "-q", "--bare", "-b", "master", remote]);
-    git("remote", "add", "origin", remote);
-    git("push", "-q", "origin", "master");
-    git("remote", "set-head", "origin", "master");
-    git("checkout", "-q", "-b", "story/x");
-    write(dir, "apps/X/businessFunction/d.ts", "export const d = 4;\n");
-    git("add", "-A");
-    git("commit", "-q", "-m", "story change");
-    const r = gate(dir);
-    assert.equal(r.status, 0, r.out);
-    assert.equal(r.reviewed, 1);
-  });
-
-  // "all" mode: tracked and new files, never gitignored ones (e.g. a local session-state file),
-  // and never a tracked file deleted from the tree.
-  test(`${runner}: all mode skips gitignored files, reviews new ones`, () => {
-    const { dir, git } = makeRepo(runner);
-    write(dir, ".gitignore", "apps/*/session/\n");
-    git("add", "-A");
-    git("commit", "-q", "-m", "ignore session state");
-    write(dir, "apps/X/session/state.json", "{}\n");
-    write(dir, "apps/X/businessFunction/e.ts", "export const e = 5;\n");
-    fs.rmSync(path.join(dir, "apps/X/businessFunction/a.ts"));
-    const r = gate(dir, {}, "all");
-    assert.equal(r.status, 0, r.out);
-    assert.equal(r.reviewed, 1, r.out);
-    assert.doesNotMatch(r.out, /🔴 \[C5\.5\]/);
-  });
-
-  test(`${runner}: usage run data is warned about, alone or tracked; rates.json is not (C11.4)`, () => {
-    const { dir, git } = makeRepo(runner);
-    write(dir, ".igs-usage/rates.json", "{}\n");
-    write(dir, ".igs-usage/usage.jsonl", '{"operation":"o","model":"m"}\n');
-    // Only the log is new: the gate must not exit early with "no reviewable files".
-    const r = gate(dir);
-    assert.equal(r.status, 0, r.out);
-    assert.match(r.out, /🟠 \[C11\.4\] SHOULD FIX/);
-    assert.match(r.out, /\.igs-usage\/usage\.jsonl/);
-    assert.doesNotMatch(r.out, /\.igs-usage\/rates\.json/);
-    write(dir, "apps/X/.igs-usage/usage.jsonl", "{}\n"); // a nested one, too
-    git("add", "-A");
-    git("commit", "-q", "-m", "logs committed");
-    const all = gate(dir, {}, "all");
-    assert.equal(all.status, 0, all.out); // a warning, never a block
-    assert.match(all.out, /C11\.4/);
-    assert.match(all.out, /apps\/X\/\.igs-usage\/usage\.jsonl/);
-    // Gitignored and untracked: nothing to say.
-    const clean = makeRepo(runner);
-    write(clean.dir, ".gitignore", ".igs-usage/*\n!.igs-usage/rates.json\n");
-    write(clean.dir, ".igs-usage/usage.jsonl", "{}\n");
-    write(clean.dir, ".igs-usage/rates.json", "{}\n");
-    assert.doesNotMatch(gate(clean.dir).out, /C11\.4/);
-  });
-}
-// The gate's C5.5 (committed session state) stays off until SESSION_STATE_GLOB is set, so it has
-// no test here.
+test("webdriverio: C10.3 warns on a spec with no beforeEach reset; a spec that resets, or allows it, passes", () => {
+  const { dir } = makeRepo("webdriverio");
+  const spec = (body) =>
+    `describe("x", () => {\n${body}  it("[T1] [X-1-TC01]: y", async () => {});\n});\n`;
+  write(dir, "apps/X/test/specs/a/none.spec.ts", spec(""));
+  write(
+    dir,
+    "apps/X/test/specs/a/before.spec.ts",
+    spec("  before(async () => { await resetAppUnderTest(); });\n"),
+  );
+  write(
+    dir,
+    "apps/X/test/specs/a/reset.spec.ts",
+    spec("  beforeEach(async () => { await resetAppUnderTest(); });\n"),
+  );
+  write(
+    dir,
+    "apps/X/test/specs/a/shared.spec.ts",
+    `// audit-allow: C10.3 the steps build on each other\n${spec("")}`,
+  );
+  const r = gate(dir);
+  assert.equal(r.status, 0, r.out); // a warning, never a block (forward-only)
+  const block = checkBlock(r.out, "C10.3");
+  assert.match(block, /none\.spec\.ts/);
+  assert.match(block, /before\.spec\.ts/); // a shared before() is not a reset per test
+  assert.doesNotMatch(block, /reset\.spec\.ts/);
+  assert.doesNotMatch(block, /shared\.spec\.ts/);
+});
 
 // Kit 0.33.0: a second project in a subfolder of the same git repo (the web project in web/)
 // runs its own gate from there. The gate reviews that folder's files only — not the root

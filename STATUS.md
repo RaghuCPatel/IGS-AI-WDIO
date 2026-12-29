@@ -2,7 +2,16 @@
 
 The hand-over file: what is done, what is next, the open decisions. Update it with every change.
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-29_
+
+**2026-12-29:** brought up to mobile-common `a156fff` and capture-mobile `ba78ca6` (CHANGELOG.md).
+The next port starts from those two commits. Static checks and package tests pass; no device,
+browser or Device Farm run. Also tooling 0.21.2: a failed `igs-fetch-test-cases` lets Node end by
+itself. Branch `feat/mobile-common-update` on `RaghuCPatel/IGS-AI-WDIO`; CI result not checked yet.
+On this machine (Node 24.16) WebdriverIO's chromedriver unpack stops partway, so the 6 run-analysis
+tests in `packages/wdio` need `CHROMEDRIVER_PATH` set to a driver unzipped by hand (K6 again).
+Same day, kit 0.38.0 and wdio 0.17.3: skills, master prompt and audit brought in line with the new
+code, as in the Playwright repo (CHANGELOG.md); `npm run check:repo` now also runs at commit.
 
 ## State
 

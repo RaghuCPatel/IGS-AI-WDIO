@@ -3,6 +3,41 @@
 All notable changes to this repo. The shared packages under `packages/` follow semver (a minor
 version for a breaking change while they are 0.x); bump the package's version with its change.
 
+## 2026-12-29 — kit 0.38.0, wdio 0.17.3: skills, master prompt and audit match the new code
+
+The same follow-up as in the Playwright repo.
+
+- **Audit C2.1 also blocks the short forms** `.catch(() => false)` and `.catch(() => { return false; })`.
+  Use `genericIsDisplayedWithin`, which is `false` on a timeout only.
+- New optional `commands.repoChecks`: every skill that runs the static gates also runs the repo's own
+  checks. Here `npm run check:repo` (named waits, scenario data, priorities), now also in the
+  pre-commit hook; before, only CI ran them.
+- `check:waits` also covers `web/`; the web sample's two waits are now named.
+- `app-knowledge.md` has a new §5.5 for the repo's named waits, budgets and checks.
+- The master prompt's examples use named waits, as its own rule R21 asks.
+- `genericSwitchToWindow` waits for the `standard` tier by default (10 s, as before).
+
+## 2026-12-29 — tooling 0.21.2: a failed test-case fetch lets Node end by itself
+
+`igs-fetch-test-cases` called `process.exit(1)` straight after a failed Zephyr request, which can
+crash Node on Windows (0xC0000409, seen intermittently). It now sets `process.exitCode`, as
+`igs-fetch-jira-story` does. Same messages, same exit code 1; a test covers both failure paths.
+
+## 2026-12-29 — brought up to mobile-common `a156fff` and capture-mobile `ba78ca6`
+
+core 0.20.2, wdio 0.17.2, tooling 0.21.1, kit 0.37.0, usage 0.2.2, healing 0.2.2.
+
+- **Breaking:** usage tracking and self-healing moved to `@igs/mobile-usage` and `@igs/mobile-healing`.
+- **Breaking:** Node 22 or later.
+- Test retries and named wait tiers; run limits in `config/runTimeouts.ts` (test 600 s, wait 30 s,
+  one retry); app waits in `utilities/config/waits.ts`.
+- Device Farm runs for iOS (`testspec.ios.yaml`); **not yet run on a device**.
+- New gates `check:waits`, `check:scenario-data`, `check:priorities` (also in CI); lint now rejects
+  `console` and over-long files.
+- Kept from IGS only: the web support (`web/`, web commands now in `uiCommandsWebPage.ts`) and the
+  test-case import. C10.3 (app reset) applies to the mobile render only.
+- Not taken: the client's apps, run-study setup, app-specific iOS settings and the package registry.
+
 ## 2026-12-08 — wdio 0.11.0, kit 0.33.0: web apps on WebdriverIO, and the web/ test project
 
 **Why.** The same skills and framework, for a web app in a desktop browser instead of a native app

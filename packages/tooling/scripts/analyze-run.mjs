@@ -19,21 +19,52 @@
  * RUN_RESULT.
  *
  * Usage: npx igs-analyze-run [--results <dir>] [--app <App>] [--out <dir>] [--json]
+ *          [--history <file>]
  *   --results  Allure results folder (default: allure-results)
  *   --app      only the specs under apps/<App>/
  *   --out      folder for <App|all>-run-analysis.md and .json (default: reports)
  *   --json     print the JSON digest to stdout instead of the summary
+ *   --history  a run-history file (JSON): each failure is marked new or failing N runs in a row,
+ *              the last run's failures that pass now are listed as fixed, flaky tests show how
+ *              often they were flaky lately; this run is appended (last 60 kept). Missing file =
+ *              first run; a file that is not a run history = exit 2
  * Exit: 0 every test passed · 1 a test failed or broke · 2 no results, or a bad argument.
  * The last summary line is `RUN_RESULT: PASS` or `RUN_RESULT: FAIL`.
  */
 import fs from "node:fs";
 import path from "node:path";
 
-import { testIdOf } from "./impact-map/ids.mjs";
+import {
+  firstLine,
+  caseIdOf,
+  toPosix,
+  repoRel,
+  isProblem,
+  categorize,
+  reportFrame,
+  layerOf,
+  failingPath,
+  isBareTimeout,
+  allSteps,
+  knownDefectOf,
+  codeFrames,
+} from "./lib/run-errors.mjs";
+import { renderMarkdown, loc, valueText } from "./lib/run-markdown.mjs";
+import {
+  traceValue,
+  assertedExpression,
+  checkLabelOf,
+  locatorOf,
+  expectedReceived,
+  signatureOf,
+} from "./lib/run-value-trace.mjs";
+import { readHistory, compareWithHistory, writeHistory } from "./lib/run-history.mjs";
 
 // ── arguments ──────────────────────────────────────────────────────────────────────────────
-const USAGE = "Usage: npx igs-analyze-run [--results <dir>] [--app <App>] [--out <dir>] [--json]";
-const opts = { results: "allure-results", app: null, out: "reports", json: false };
+const USAGE =
+  "Usage: npx igs-analyze-run [--results <dir>] [--app <App>] [--out <dir>] [--json]" +
+  " [--history <file>]";
+const opts = { results: "allure-results", app: null, out: "reports", json: false, history: null };
 const argv = process.argv.slice(2);
 for (let i = 0; i < argv.length; i++) {
   const [flag, inline] = argv[i].split(/=(.*)/s);
@@ -42,7 +73,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (key === "help" || key === "h") {
     console.log(USAGE);
     process.exit(0);
-  } else if (["results", "app", "out"].includes(key)) {
+  } else if (["results", "app", "out", "history"].includes(key)) {
     const value = inline ?? argv[++i];
     if (!value || value.startsWith("--")) fail(`--${key} needs a value`);
     opts[key] = value;
@@ -82,19 +113,6 @@ if (results.length === 0) {
 }
 
 // ── helpers ────────────────────────────────────────────────────────────────────────────────
-const stripAnsi = (s) => String(s ?? "").replace(/\u001b\[[0-9;]*m/g, "");
-const firstLine = (s) =>
-  stripAnsi(s)
-    .split(/\r?\n/)
-    .find((l) => l.trim()) ?? "";
-/** The test case ID of a test title — `[ST-1-TC01]: …`, `[TC001] …` or `T2113: …` — or null. */
-const caseIdOf = (title) => testIdOf(String(title ?? ""))?.id ?? null;
-const toPosix = (p) => p.replace(/\\/g, "/");
-/** Repo-relative from the first "apps/" or "utilities/" segment; else the path unchanged. */
-const repoRel = (p) => {
-  const m = /(?:^|\/)((?:apps|utilities)\/.*)$/.exec(toPosix(p));
-  return m ? m[1] : toPosix(p);
-};
 const readAttachment = (source) => {
   try {
     return fs.readFileSync(path.join(opts.results, source), "utf8");
@@ -102,371 +120,6 @@ const readAttachment = (source) => {
     return null;
   }
 };
-const isProblem = (s) => s === "failed" || s === "broken";
-const isErrorEcho = (step) => /^❌ .* - ERROR$/.test(step.name ?? "");
-
-/** Error category from the message — a fact about the text, not a diagnosis. */
-function categorize(message) {
-  const m = stripAnsi(message);
-  // The session itself: Appium / the driver did not start, or the session died mid-run.
-  if (
-    /session not created|invalid session id|A session is either terminated or not started|Failed to create session|Unable to connect to "?https?:|Could not find a connected (?:Android device|iOS device)|Appium .*not running|ENOENT/i.test(
-      m,
-    )
-  )
-    return "INFRA";
-  if (
-    /net::ERR_|ECONNREFUSED|ENOTFOUND|ECONNRESET|socket hang up|status(?: code)? (?:4|5)\d\d/i.test(
-      m,
-    )
-  )
-    return "NETWORK";
-  if (
-    /wasn't found|still not existing|no such element|stale element reference|element is detached|not attached to the (?:DOM|page document)/i.test(
-      m,
-    )
-  )
-    return "SELECTOR";
-  if (
-    /\bexpect\(|AssertionError|\bExpect \$|\bExpected\b[^\n]*:\s|toBe|toEqual|toHave|toContain|toMatch/.test(
-      m,
-    )
-  )
-    return "ASSERTION";
-  if (
-    /timeout (?:of )?\d+ms exceeded|timed out|TimeoutError|still not (?:displayed|enabled|clickable)|still (?:displayed|showing)|waitUntil condition/i.test(
-      m,
-    )
-  )
-    return "TIMEOUT";
-  return "OTHER";
-}
-
-/** Code frames from a stack trace, innermost first, outside node_modules. */
-function codeFrames(trace) {
-  const frames = [];
-  for (const line of stripAnsi(trace).split(/\r?\n/)) {
-    const m = /^\s*at (?:async )?(?:(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/.exec(line);
-    if (!m || /node_modules|node:internal|^internal\//.test(m[2])) continue;
-    frames.push({
-      fn: m[1] ?? null,
-      file: repoRel(m[2]),
-      line: Number(m[3]),
-      col: Number(m[4]),
-      abs: m[2],
-    });
-  }
-  return frames;
-}
-
-/** A frame as the report shows it: no machine-specific absolute path, no column. */
-const reportFrame = (f) => (f ? { fn: f.fn, file: f.file, line: f.line } : null);
-
-// Mobile layout: specs in apps/<App>/test/specs/, helpers elsewhere under apps/<App>/test/.
-const layerOf = (file) =>
-  /\/businessFunction\//.test(file)
-    ? "bf"
-    : /\/pageObjects\//.test(file)
-      ? "po"
-      : /\.spec\.ts$/.test(file)
-        ? "test"
-        : /^utilities\//.test(file)
-          ? "util"
-          : /\/tests?\//.test(file)
-            ? "helper"
-            : null;
-
-/** True when the step or a step under it failed with this first message line. */
-const carries = (step, line) =>
-  firstLine(step.statusDetails?.message) === line ||
-  (step.steps ?? []).some((s) => carries(s, line));
-
-/**
- * Path of steps from the test down to the deepest non-passed step (error echoes skipped). At each
- * level it takes the step that carries the test's own error (`errorLine`), else the LAST
- * non-passed one. A UICommand step whose error a Page Object or Business Function caught (a
- * `try { wait } catch { … }`) still shows failed, and it comes before the failure that ended the
- * test. Taking the first one reported the caught error.
- */
-function failingPath(steps, errorLine) {
-  const problems = (steps ?? []).filter((s) => !isErrorEcho(s) && isProblem(s.status));
-  if (!problems.length) return [];
-  const step = (errorLine && problems.findLast((s) => carries(s, errorLine))) ?? problems.at(-1);
-  return [step, ...failingPath(step.steps, errorLine)];
-}
-
-/** A bare test timeout (mocha or Playwright) says nothing about the action; the step's error does. */
-const isBareTimeout = (line) => /^(Error: )?(Test timeout|Timeout) of \d+ms exceeded/.test(line);
-const allSteps = (steps) => (steps ?? []).flatMap((s) => [s, ...allSteps(s.steps)]);
-/**
- * The text of a result's `known-defect` label, or null when it has none. A test writes it at
- * runtime with `addLabel("known-defect", "<text>")` from `@wdio/allure-reporter`; a `known-defect`
- * tag or a step named `known-defect: <text>` counts too.
- */
-function knownDefectOf(r) {
-  const label = (r.labels ?? []).find((l) => l.name === "known-defect");
-  if (label) return String(label.value ?? "").trim() || "known-defect";
-  const step = allSteps(r.steps).find((s) => /^known-defect(:|$)/.test(s.name ?? ""));
-  if (step) return step.name.replace(/^known-defect:?\s*/, "").trim() || "known-defect";
-  const tagged = (r.labels ?? []).some((l) => l.name === "tag" && l.value === "known-defect");
-  return tagged ? "known-defect" : null;
-}
-
-// ── value tracing: which Business Function produced an asserted value ──────────────────────
-// Reads the test source at the failing assertion's line (from its "Called from" attachment):
-// the asserted expression (`out.pathAfterBack`) → the nearest `const out = await executeX(…)`
-// above it, following a helper's parameter out to the line that called the helper. It never
-// crosses a test(…) or function boundary upward, so a same-named variable elsewhere can't match.
-const sourceCache = new Map();
-function sourceLines(frame) {
-  for (const file of [frame.abs, path.resolve(frame.file)]) {
-    if (!file) continue;
-    if (!sourceCache.has(file)) {
-      try {
-        sourceCache.set(file, fs.readFileSync(file, "utf8").split(/\r?\n/));
-      } catch {
-        sourceCache.set(file, null);
-      }
-    }
-    if (sourceCache.get(file)) return sourceCache.get(file);
-  }
-  return null;
-}
-
-/** Split argument or parameter text at top-level commas. */
-function splitTopLevel(text) {
-  const parts = [];
-  let depth = 0;
-  let quote = null;
-  let cur = "";
-  for (const ch of text) {
-    if (quote) {
-      cur += ch;
-      if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-    else if ("([{".includes(ch)) depth++;
-    else if (")]}".includes(ch)) depth--;
-    if (ch === "," && depth === 0) {
-      parts.push(cur.trim());
-      cur = "";
-    } else cur += ch;
-  }
-  if (cur.trim()) parts.push(cur.trim());
-  return parts;
-}
-
-/** The call at a stack frame: its callee and argument texts (the call may span lines). */
-function callAt(frame) {
-  const lines = sourceLines(frame);
-  if (!lines || !lines[frame.line - 1]) return null;
-  const text = lines.slice(frame.line - 1, frame.line + 30).join("\n");
-  const start = Math.max(0, (frame.col || 1) - 1);
-  const open = text.indexOf("(", start);
-  if (open < 0) return null;
-  const callee = /([A-Za-z_$][\w$.]*)\s*$/.exec(text.slice(0, open))?.[1] ?? null;
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    if (text[i] === "(") depth++;
-    else if (text[i] === ")" && --depth === 0) {
-      return { callee, args: splitTopLevel(text.slice(open + 1, i)) };
-    }
-  }
-  return null;
-}
-
-const paramNames = (paramText) =>
-  splitTopLevel(paramText).map((p) => /^\s*(?:\.\.\.)?([A-Za-z_$][\w$]*)/.exec(p)?.[1] ?? null);
-
-/**
- * A manual-step call: `step(` from `@wdio/allure-reporter` (also `allureReporter.step(` or
- * Playwright's `test.step(`), not a name that merely ends in "step" (`assertStep(`).
- */
-const STEP_CALL = /(?<![\w$])(?:[A-Za-z_$][\w$]*\.)?step\(/;
-
-/**
- * The last `return <expr>` inside the step call that starts on line `n` (1-based), with its line
- * — or null. The call's end is found by matching parentheses, outside string literals.
- */
-function stepReturn(lines, n) {
-  let depth = 0;
-  let quote = null;
-  let started = false;
-  let found = null;
-  for (let k = n; k <= lines.length; k++) {
-    const line = lines[k - 1];
-    const call = k === n ? STEP_CALL.exec(line) : null;
-    const from = call ? call.index + call[0].length - 1 : 0;
-    const ret = /\breturn\s+(.+?);?\s*$/.exec(line);
-    if (started && ret) found = { expr: ret[1].trim(), line: k };
-    for (let c = from; c < line.length; c++) {
-      const ch = line[c];
-      if (quote) {
-        if (ch === quote && line[c - 1] !== "\\") quote = null;
-      } else if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-      else if (ch === "(") (depth++, (started = true));
-      else if (ch === ")" && --depth === 0 && started) return found;
-    }
-  }
-  return null;
-}
-
-/**
- * Where `expr`, used at `frames[i]`, came from. Returns the Business Function and field when a
- * `const x = await execute…(…)` (or a destructured one) produced it, else just the expression.
- */
-function traceValue(expr, frames, i, via = []) {
-  const frame = frames[i];
-  const lines = frame && sourceLines(frame);
-  const root = /^(?:await\s+)?([A-Za-z_$][\w$]*)/.exec(expr ?? "")?.[1];
-  const result = {
-    expression: expr ?? null,
-    businessFunction: null,
-    field: null,
-    assignedAt: null,
-    via,
-  };
-  if (!lines || !root || via.length > 3) return result;
-  const rest = expr.slice(expr.indexOf(root) + root.length);
-  const field = /^\??\.([A-Za-z_$][\w$]*)/.exec(rest)?.[1] ?? null;
-  const at = (n) => `${frame.file}:${n}`;
-  for (let n = frame.line - 1; n >= 1; n--) {
-    const raw = lines[n - 1];
-    // Prettier breaks a long assignment after `=` (`const result =` / `await step(…`), so a
-    // declaration that ends with `=` is read together with the next line.
-    const line = /=\s*$/.test(raw) && lines[n] !== undefined ? `${raw} ${lines[n].trim()}` : raw;
-    // `const x = await step("Steps 1–2 — …", async () => { …; return out; })`: follow the step's
-    // last `return` and trace that value from its line.
-    if (
-      new RegExp(`\\b(?:const|let|var)\\s+${root}\\b[^=]*=\\s*await\\s+${STEP_CALL.source}`).test(
-        line,
-      )
-    ) {
-      const ret = stepReturn(lines, STEP_CALL.test(raw) ? n : n + 1);
-      if (!ret) return result;
-      const stepVia = [...via, `step (${at(n)})`];
-      // `return await executeX(…)`: the step's value is the Business Function's result itself.
-      const direct = /^await\s+(execute[\w$]*)\s*\(/.exec(ret.expr);
-      if (direct) {
-        return {
-          ...result,
-          businessFunction: direct[1],
-          field,
-          assignedAt: at(ret.line),
-          via: stepVia,
-        };
-      }
-      const inner = [...frames];
-      inner[i] = { ...frame, line: ret.line + 1 };
-      return traceValue(`${ret.expr}${rest}`, inner, i, stepVia);
-    }
-    const assigned = new RegExp(
-      `\\b(?:const|let|var)\\s+${root}\\b[^=]*=\\s*await\\s+(execute[\\w$]*)\\s*\\(`,
-    ).exec(line);
-    if (assigned) return { ...result, businessFunction: assigned[1], field, assignedAt: at(n) };
-    const destructured =
-      /\b(?:const|let|var)\s*\{([^}]*)\}\s*=\s*await\s+(execute[\w$]*)\s*\(/.exec(line);
-    if (destructured) {
-      for (const part of splitTopLevel(destructured[1])) {
-        const [key, alias] = part.split(":").map((s) => s.trim());
-        if ((alias ?? key) === root) {
-          return { ...result, businessFunction: destructured[2], field: key, assignedAt: at(n) };
-        }
-      }
-    }
-    // A function header: if the value is one of its parameters, follow it to the caller's line.
-    const header =
-      /\bfunction\s*[\w$]*\s*\(([^)]*)\)/.exec(line) ??
-      /(?:^|[=(,:]\s*)(?:async\s*)?\(([^()]*)\)\s*(?::[^=]+)?=>/.exec(line);
-    if (header) {
-      const k = paramNames(header[1]).indexOf(root);
-      if (k >= 0) {
-        const outer = callAt(frames[i + 1] ?? {});
-        if (!outer || outer.args[k] === undefined) return result;
-        const name = /function\s+([\w$]+)/.exec(line)?.[1] ?? frame.fn ?? "helper";
-        return traceValue(`${outer.args[k]}${rest}`, frames, i + 1, [...via, `${name} (${at(n)})`]);
-      }
-    }
-    // Leaving a named function or a test (mocha `it(…)`) without finding it: stop. A step(…) is
-    // not a boundary: a value read before a step is asserted inside it.
-    if (
-      /^\s*(?:export\s+)?(?:async\s+)?function\b/.test(line) ||
-      /\b(?:it|test)(?!\.step\b)(?:\.\w+)?\s*\(/.test(line)
-    ) {
-      return result;
-    }
-  }
-  return result;
-}
-
-/** The asserted expression at the assertion's own line: expect(x) → x; assertX(page, x, …) → x. */
-function assertedExpression(frame) {
-  const call = callAt(frame);
-  if (!call || !call.args.length) return null;
-  if (/(?:^|\.)expect(?:\.soft)?$/.test(call.callee ?? "")) return call.args[0];
-  return /^[\w$]*page$/i.test(call.args[0]) && call.args.length > 1 ? call.args[1] : call.args[0];
-}
-
-/**
- * An assertion step of the mobile asserts: `Assert To Be | <label> | Expected: …` (a value) or
- * `Assert Text Equals | <label> (<selector>) | Expected: …` / `Assert Visible | <label> (<selector>)`
- * (an element); `Soft Assert …` the same. Returns the label and the element's selector, or null.
- */
-function assertStepParts(name) {
-  const m = /^(?:Soft )?Assert [A-Za-z ()]+? \| (.+?)(?: \| Expected: [\s\S]*)?$/.exec(name ?? "");
-  if (!m) return null;
-  const el = /^(.*) \(([^()]+)\)$/.exec(m[1].trim());
-  return el ? { label: el[1], selector: el[2] } : { label: m[1].trim(), selector: null };
-}
-
-function checkLabelOf(stepNames) {
-  for (const name of stepNames) {
-    const parts = assertStepParts(name);
-    if (parts) return parts.label;
-  }
-  return null;
-}
-
-/**
- * The locator the failing action used: the selector in a UICommands step name (`Click - … (~x)`)
- * or an element assertion's, else WebdriverIO's message (`with selector "~x"`, `element ("~x")`).
- * The "Locator" attachment (wdio ≥ 0.8.0) is read before this, by the caller.
- */
-function locatorOf(stepName, message) {
-  const asserted = assertStepParts(stepName);
-  if (asserted) {
-    if (asserted.selector) return asserted.selector;
-  } else {
-    const fromStep =
-      /^[A-Z][A-Za-z ]+(?:\([^)]*\))?(?: - .*?)? \(([^()]+)\)(?: \| Input: .*)?$/.exec(
-        stepName ?? "",
-      );
-    if (fromStep) return fromStep[1];
-  }
-  const m = stripAnsi(message);
-  const fromMessage =
-    /with selector "(.+?)"/.exec(m) ??
-    /element \("(.+?)"\)/.exec(m) ??
-    /Expect \$\(`(.+?)`\)/.exec(m);
-  return fromMessage ? fromMessage[1] : null;
-}
-
-const expectedReceived = (message) => {
-  const m = stripAnsi(message);
-  const pick = (re) => re.exec(m)?.[1]?.trim() ?? null;
-  return {
-    expected: pick(/^\s*Expected(?: string| value| pattern)?:\s*(.+)$/m),
-    received: pick(/^\s*Received(?: string| value)?:\s*(.+)$/m),
-  };
-};
-
-/** Normalised message: digits, quoted text and locator arguments removed — the group key. */
-const signatureOf = (message) =>
-  firstLine(message)
-    .replace(/(["'`]).*?\1/g, "…")
-    .replace(/\d+/g, "#")
-    .slice(0, 160);
 
 // ── group attempts into tests ──────────────────────────────────────────────────────────────
 const byTest = new Map();
@@ -744,150 +397,45 @@ const digest = {
   })),
 };
 
-// ── markdown ───────────────────────────────────────────────────────────────────────────────
-const code = (s) => (s == null || s === "" ? "—" : `\`${String(s).replace(/`/g, "'")}\``);
-/** `code` for a table cell, where a "|" would end the cell. */
-const cell = (s) => code(s).replace(/\|/g, "\\|");
-const loc = (f) => (f ? `${f.fn ? `${f.fn} — ` : ""}${f.file}:${f.line}` : null);
-const valueText = (v) =>
-  v?.businessFunction ? `${v.businessFunction} → ${v.field ?? v.expression}` : null;
-const md = [];
-const title = opts.app ?? "all";
-md.push(`# Run analysis — ${title}`, "");
-md.push(
-  `_Generated ${digest.generatedAt} by \`igs-analyze-run\` from \`${opts.results}\`. Facts only — each P1/P2 goes to \`igs-diagnose-failure\` for the cause._`,
-  "",
-);
-md.push("## Summary", "");
-md.push("| Total | Passed | Failed | Broken | Skipped | Flaky | Self-healed | Duration |");
-md.push("| ----- | ------ | ------ | ------ | ------- | ----- | ----------- | -------- |");
-md.push(
-  `| ${summary.total} | ${summary.passed} | ${summary.failed} | ${summary.broken} | ${summary.skipped} | ${summary.flaky} | ${summary.healed} | ${(summary.durationMs / 1000).toFixed(1)} s |`,
-  "",
-);
-if (summary.unreadableFiles)
-  md.push(`> ${summary.unreadableFiles} result file(s) could not be parsed and were skipped.`, "");
-if (summary.flaky || summary.healed)
-  md.push(
-    "> Flaky and self-healed tests are **not** counted as passed: a pass on retry or on a healed locator is a signal, not a green.",
-    "",
-  );
-
-if (knownDefects.length)
-  md.push(
-    `> ${knownDefects.length} failed test(s) carry a \`known-defect\` label: they are listed under "Known defects", apart from the new failures, and still count as failed.`,
-    "",
-  );
-
-if (failures.length) {
-  if (newFailures.length)
-    md.push(
-      "## Where the failures concentrate",
-      "",
-      `- **Category:** ${Object.entries(byCategory)
-        .map(([k, v]) => `${k} ${v}`)
-        .join(" · ")}`,
-      `- **Spec file:** ${Object.entries(bySpec)
-        .map(([k, v]) => `${code(k)} ${v}`)
-        .join(" · ")}`,
-    );
-  if (Object.keys(byTag).length)
-    md.push(
-      `- **Tag:** ${Object.entries(byTag)
-        .map(([k, v]) => `@${k} ${v}`)
-        .join(" · ")}`,
-    );
-  md.push("");
-  if (digest.groups.length) {
-    md.push("## Shared signatures (P1 systemic candidates)", "");
-    for (const g of digest.groups)
-      md.push(`- ${code(g.signature)} — ${g.tests.length} tests: ${g.tests.join(", ")}`);
-    md.push("");
+// ── run history (--history) ────────────────────────────────────────────────────────────────
+let history = null;
+if (opts.history) {
+  let previous;
+  try {
+    previous = readHistory(opts.history);
+  } catch (e) {
+    fail(e.message);
   }
-  const header = [
-    "| P | Test | Category | Manual step | Failed in | Business Function | Page Object | Locator |",
-    "| - | ---- | -------- | ----------- | --------- | ----------------- | ----------- | ------- |",
-  ];
-  const row = (f) =>
-    `| ${f.priority} | ${cell(f.id ?? f.name)} | ${f.category} | ${cell(f.where.manualStep)} | ${f.where.surfacedIn} | ${cell(loc(f.where.businessFunction) ?? valueText(f.where.valueFrom))} | ${cell(loc(f.where.pageObject))} | ${cell(f.where.locator)} |`;
-  if (newFailures.length) md.push("## Failures", "", ...header, ...newFailures.map(row), "");
-  if (knownDefects.length)
-    md.push(
-      "## Known defects (failed, labelled `known-defect` — not new failures)",
-      "",
-      ...header,
-      ...knownDefects.map(row),
-      "",
-      ...knownDefects.map((f) => `- ${code(f.id ?? f.name)} — ${f.knownDefect}`),
-      "",
-    );
-  for (const f of failures) {
-    md.push(`### ${f.priority} · ${f.id ?? "(no test case ID)"} · ${f.name}`, "");
-    md.push(
-      `- **Spec:** ${code(f.spec)} · app ${code(f.app)} · status \`${f.status}\` · ${f.attempts} attempt(s) · ${f.reason}`,
-    );
-    md.push(`- **Error (${f.category}):** ${code(f.message)}`);
-    if (f.where.check) md.push(`- **Check:** ${f.where.check}`);
-    if (f.expected || f.received)
-      md.push(`- **Expected:** ${code(f.expected)} · **Received:** ${code(f.received)}`);
-    const v = f.where.valueFrom;
-    if (v?.businessFunction) {
-      md.push(
-        `- **Value came from:** ${code(valueText(v))} — assigned at ${code(v.assignedAt)}${v.via.length ? `, through ${v.via.map(code).join(" → ")}` : ""}`,
-      );
-    } else if (v?.expression) {
-      md.push(`- **Value asserted:** ${code(v.expression)} — not traced to a Business Function`);
-    }
-    md.push(
-      `- **Step path:** ${f.where.stepPath.length ? f.where.stepPath.map(code).join(" → ") : "—"}`,
-    );
-    md.push(
-      `- **Code path (innermost first):** ${
-        [
-          ["PO", f.where.pageObject],
-          ["BF", f.where.businessFunction],
-          ["test", f.where.test],
-          ["util", f.where.utility],
-        ]
-          .filter(([, v]) => v)
-          .map(([k, v]) => `${k} ${code(loc(v))}`)
-          .join(" ← ") || "—"
-      }`,
-    );
-    if (f.evidence.length)
-      md.push(
-        `- **Evidence:** ${f.evidence.map((e) => `${e.name} ${code(toPosix(e.file))}`).join(" · ")}`,
-      );
-    if (f.healing.length)
-      md.push(`- **Self-healing:** ${f.healing.map((h) => code(h.name)).join(" · ")}`);
-    if (f.logTail.length)
-      md.push("- **Last log lines:**", "", "  ```text", ...f.logTail.map((l) => `  ${l}`), "  ```");
-    if (f.gaps.length) md.push(`- **Not recorded:** ${f.gaps.join(", ")}`);
-    md.push("");
-  }
+  history = compareWithHistory({
+    file: opts.history,
+    previous,
+    failures,
+    tests,
+    results,
+    summary,
+  });
+  const { runs: _runs, ...forDigest } = history;
+  digest.history = forDigest;
 }
-if (digest.flaky.length) {
-  md.push("## Flaky (failed, then passed on retry)", "");
-  for (const t of digest.flaky)
-    md.push(`- ${code(t.name)} — ${code(t.spec)} · ${t.attempts} attempts`);
-  md.push("");
-}
-if (digest.healed.length) {
-  md.push("## Self-healed (passed on a locator the Page Object does not have — not a pass)", "");
-  for (const t of digest.healed) md.push(`- ${code(t.name)} — ${code(t.spec)}`);
-  md.push("");
-}
-if (digest.loggingGaps.length) {
-  md.push("## Logging gaps — evidence this run did not record", "");
-  for (const g of digest.loggingGaps)
-    md.push(`- **${g.gap}** (${g.failures} failure(s)) — ${g.advice}`);
-  md.push("");
-}
+
+// ── markdown ──────────────────────────────────────────────────────────────────────────────
+const { md, title } = renderMarkdown({
+  opts,
+  failures,
+  newFailures,
+  knownDefects,
+  summary,
+  byCategory,
+  bySpec,
+  byTag,
+  digest,
+});
 
 fs.mkdirSync(opts.out, { recursive: true });
 const base = path.join(opts.out, `${title}-run-analysis`);
 fs.writeFileSync(`${base}.md`, md.join("\n"));
 fs.writeFileSync(`${base}.json`, JSON.stringify(digest, null, 2));
+if (history) writeHistory(history);
 
 const verdict = summary.failed + summary.broken > 0 ? "FAIL" : "PASS";
 if (opts.json) {

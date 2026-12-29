@@ -6,9 +6,9 @@ phases:
       - node --version
       - npm --version
       # Install project dependencies (node_modules excluded from bundle - platform-specific).
-      # --ignore-scripts skips husky (no .git in the bundle), so the shared workspace packages
-      # (packages/, bundled as sources) are built explicitly.
-      - npm ci --ignore-scripts
+      # `npm ci`: exactly the versions in the bundled package-lock.json. --ignore-scripts skips
+      # husky (no .git in the bundle), so the shared workspace packages are built explicitly.
+      - npm ci --ignore-scripts --no-audit --no-fund
       - npm run build:packages
       # Confirm Device Farm pre-installed Appium is available
       - which appium

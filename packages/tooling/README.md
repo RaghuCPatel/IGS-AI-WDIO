@@ -181,7 +181,18 @@ tool as in the web framework, read for WebdriverIO's output.
 npx igs-analyze-run --app <App>              # writes reports/<App>-run-analysis.md and .json
 npx igs-analyze-run --app <App> --json       # the JSON digest on stdout, for skills
 npx igs-analyze-run --results <dir> --out <dir>
+npx igs-analyze-run --app <App> --history reports-history/run-history.json   # new vs recurring failures
 ```
+
+`--history <file>` (0.19.0 and later; the same as in `igs-test-automation-web-common`): a
+run-history file (JSON, the last 60 runs). The digest gets a **Since the last run** section:
+**new failures**, failures **still failing N runs in a row**, failures of the last run that are
+**fixed**, and how often each flaky test was flaky in the last 10 runs; each failure in the JSON
+digest gets `runsFailing`. A test is matched across runs by its test case ID, else its title; a
+failed mocha hook is not a test and is left out. This run is then appended to the file. A missing
+file is a first run; a file that is not a run history is a usage error (exit 2), never a silent
+reset. Keep the file between runs (e.g. a CI cache or the Device Farm artifacts) and give it only
+to the runs you want to compare, such as the nightly.
 
 - **Where (UI action):** the manual step (`step("Step n — …")` from `@wdio/allure-reporter`, or
   `"Steps 1–2 — …"` when one Business Function call covers several manual steps) → the failing

@@ -1,4 +1,5 @@
 // apps/SampleApp/businessFunction/signInBusinessFunction/sampleAppSignIn.ts
+import { waitTimeout } from "../../../../utilities/config/waits";
 import signInPage from "../../pageObjects/signIn/SignInPage";
 
 export type SampleAppSignInInput = {
@@ -21,14 +22,14 @@ export type SampleAppSignInOutput = {
 export async function executeSampleAppSignIn(
   input: SampleAppSignInInput,
 ): Promise<SampleAppSignInOutput> {
-  await signInPage.waitForSignInScreen(30000);
+  await signInPage.waitForSignInScreen(waitTimeout("long"));
   const headingBefore = await signInPage.getHeading();
 
   if (input.email !== "") await signInPage.typeEmail(input.email);
   if (input.password !== "") await signInPage.typePassword(input.password);
   await signInPage.tapSignIn();
 
-  const errorBanner = await signInPage.readErrorBanner(15000);
+  const errorBanner = await signInPage.readErrorBanner(waitTimeout("extended"));
   const message = errorBanner === "" ? "No sign-in error shown" : `Not signed in: ${errorBanner}`;
 
   return { headingBefore, errorBanner, message };

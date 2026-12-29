@@ -1,0 +1,68 @@
+{
+  "name": "@igs/mobile-usage",
+  "description": "Usage tracker for metered (AI/LLM or billable) calls: the record log, summaries, story totals, snapshots, Claude Code import and the local dashboard, plus the igs-usage command. Runner-neutral.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IGS/igs-test-automation-mobile.git",
+    "directory": "packages/usage"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "version": "0.2.2",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./internal": {
+      "import": {
+        "types": "./dist/internal/index.d.mts",
+        "default": "./dist/internal/index.mjs"
+      },
+      "require": {
+        "types": "./dist/internal/index.d.ts",
+        "default": "./dist/internal/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "internal": [
+        "dist/internal/index.d.ts"
+      ]
+    }
+  },
+  "bin": {
+    "igs-usage": "./bin/igs-usage.mjs"
+  },
+  "files": [
+    "dist",
+    "src",
+    "bin"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/internal/index.ts --format cjs,esm --dts --clean --no-config",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "pretest": "npm run build",
+    "test": "node ../../tools/run-node-tests.mjs test"
+  },
+  "dependencies": {
+    "@igs/mobile-core": "0.20.2"
+  },
+  "devDependencies": {
+    "@types/node": "25.5.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true
+}

@@ -143,6 +143,7 @@ export function markdownInlineToZephyrHtml(line, options = {}) {
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/(?<![*\w])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\w])/g, "<em>$1</em>")
     .replace(/`([^`]+)`/g, "$1");
+  // eslint-disable-next-line no-control-regex -- NUL marks the link placeholders this function inserted
   return html.replace(/\u0000(\d+)\u0000/g, (_m, i) => links[Number(i)]);
 }
 

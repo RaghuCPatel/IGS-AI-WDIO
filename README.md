@@ -57,7 +57,7 @@ Current state and open items: [`STATUS.md`](STATUS.md).
 | Allure Reporter     | v9.x          | HTML test reports                       |
 | ESLint + Prettier   | v9.x + v3.x   | Code quality & formatting               |
 | Husky + lint-staged | —             | Pre-commit hooks                        |
-| Node.js             | v20+          | Runtime environment                     |
+| Node.js             | v22+          | Runtime environment                     |
 
 ---
 
@@ -136,7 +136,7 @@ code .
 
 ### Step 2 — Install dependencies
 
-Needs **Node.js 20 or newer**.
+Needs **Node.js 22 or newer**.
 
 ```bash
 npm install          # installs everything, builds packages/ (prepare) and sets up husky
@@ -152,6 +152,8 @@ them. No registry and no token are needed.
 | `@igs/mobile-wdio`    | `UICommands`, the assertions, `createWdioConfig`, `getPlatform`, `resetApp`, `ScreenshotManager`, the Zephyr reporter |
 | `@igs/mobile-kit`     | the skills, templates, `AGENTS.md` and audit gate (`npx sync-kit`)                                                    |
 | `@igs/mobile-tooling` | ESLint, Prettier and tsconfig presets; impact map; manifest, Jira, Zephyr test-case and test-suite scripts            |
+| `@igs/mobile-usage`   | AI usage tracking and its dashboard (`npx igs-usage`)                                                                 |
+| `@igs/mobile-healing` | self-healing locators (off by default)                                                                                |
 
 The code uses them through the shims in `utilities/utils/` and `utilities/web/`. The skills
 (`.claude/skills/`, `.github/skills/`) and other kit files are rendered from `packages/process-kit`:
@@ -360,7 +362,7 @@ Expected: 1 test runs and passes. If it fails check device connection and `.env`
 
 | Software         | Min Version     | Install                                                       | Required For    |
 | ---------------- | --------------- | ------------------------------------------------------------- | --------------- |
-| Node.js          | v20.0+          | [nodejs.org](https://nodejs.org)                              | All             |
+| Node.js          | v22.0+          | [nodejs.org](https://nodejs.org)                              | All             |
 | Git              | Any             | [git-scm.com](https://git-scm.com/download/win)               | All             |
 | Appium           | v2.0+ (v3 fine) | `npm i -g appium`                                             | All             |
 | Java JDK         | v11+            | [OpenJDK](https://adoptium.net)                               | Android         |

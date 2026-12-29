@@ -8,20 +8,44 @@
  * @module @igs/mobile-core/zephyr
  */
 
+import {
+  DEFAULT_RETRIES,
+  DEFAULT_TIMEOUT_MS,
+  boundedBody,
+  isRetryable,
+  retryDelayMs,
+} from "./http";
+
 /** The public Zephyr Scale Cloud API. */
 export const ZEPHYR_BASE_URL = "https://api.zephyrscale.smartbear.com/v2";
 
 /** The part of `fetch` the client uses, so tests (or a proxy-aware caller) can supply their own. */
 export type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string },
-) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>;
+  init: {
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
+) => Promise<{
+  ok: boolean;
+  status: number;
+  text(): Promise<string>;
+  headers?: { get(name: string): string | null };
+}>;
 
 export type ZephyrClientOptions = {
   /** Default: `ZEPHYR_BASE_URL`. */
   baseUrl?: string;
-  /** Default: the global `fetch` (Node 20+). */
+  /** Default: the global `fetch`. */
   fetch?: FetchLike;
+  /** Per-try timeout in ms. Default 30 000. */
+  timeoutMs?: number;
+  /** Tries after the first, for a failure that is safe to repeat. Default 2; 0 turns retries off. */
+  retries?: number;
+  /** The wait between tries (tests pass a fake). */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /** One manual test step, as the artifact's detailed steps hold it. */
@@ -86,6 +110,9 @@ const defined = (obj: Record<string, unknown>): Record<string, unknown> =>
 export class ZephyrClient {
   private readonly base: string;
   private readonly fetch: FetchLike;
+  private readonly timeoutMs: number;
+  private readonly retries: number;
+  private readonly sleep: (ms: number) => Promise<void>;
   /** Status / priority name → id, read once per client (an update sets both by id). */
   private readonly idMaps = new Map<"statuses" | "priorities", Promise<Map<string, number>>>();
 
@@ -98,26 +125,57 @@ export class ZephyrClient {
     const fetchFn = options.fetch ?? (globalThis.fetch as FetchLike | undefined);
     if (!fetchFn) throw new Error("ZephyrClient: no fetch available (Node 20+ or options.fetch)");
     this.fetch = fetchFn;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.retries = options.retries ?? DEFAULT_RETRIES;
+    this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  /** One API call. Non-2xx throws `Zephyr API <METHOD> <path> → HTTP <status>: <body>`. */
+  /**
+   * One API call, with a timeout on every try and retries where a repeat is safe (./http). A
+   * non-2xx answer throws `Zephyr API <METHOD> <path> → HTTP <status>: <body>`, the body cut to
+   * 500 characters.
+   */
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const res = await this.fetch(`${this.base}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${this.apiToken}`,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    });
-    const text = await res.text();
-    if (!res.ok) throw new Error(`Zephyr API ${method} ${path} → HTTP ${res.status}: ${text}`);
+    const { res, text } = await this.send(method, path, body);
+    if (!res.ok) {
+      throw new Error(`Zephyr API ${method} ${path} → HTTP ${res.status}: ${boundedBody(text)}`);
+    }
     if (!text) return {} as T;
     try {
       return JSON.parse(text) as T;
     } catch {
       return text as T;
+    }
+  }
+
+  /** Sends one request, trying again where ./http allows it. */
+  private async send(method: string, path: string, body: unknown) {
+    for (let attempt = 0; ; attempt += 1) {
+      const last = attempt >= this.retries;
+      try {
+        const res = await this.fetch(`${this.base}${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${this.apiToken}`,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          ...(body !== undefined && { body: JSON.stringify(body) }),
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+        if (last || res.ok || !isRetryable(method, res.status)) {
+          return { res, text: await res.text() };
+        }
+        await this.sleep(retryDelayMs(attempt, res.headers?.get("retry-after")));
+      } catch (error) {
+        if (last || !isRetryable(method, undefined)) {
+          const reason = error instanceof Error ? error.message : String(error);
+          throw new Error(`Zephyr API ${method} ${path} → no response: ${reason}`, {
+            cause: error,
+          });
+        }
+        await this.sleep(retryDelayMs(attempt));
+      }
     }
   }
 

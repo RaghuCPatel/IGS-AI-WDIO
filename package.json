@@ -10,7 +10,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build:packages": "npm run build --workspaces --if-present",
+    "build:packages": "npm run build -w packages/core -w packages/usage -w packages/wdio -w packages/healing -w packages/tooling -w packages/process-kit --if-present",
     "typecheck:packages": "npm run typecheck --workspaces --if-present",
     "test:packages": "npm run test --workspaces --if-present",
     "wdio": "wdio run ./config/wdio.conf.ts",
@@ -64,13 +64,16 @@
     "web:review": "cd web && bash audit/scripts/automation-review.sh changed",
     "web:report:analyze": "cd web && igs-analyze-run --app SampleWebApp",
     "web:sync-kit": "cd web && sync-kit",
-    "web:sync-kit:check": "cd web && sync-kit --check"
+    "web:sync-kit:check": "cd web && sync-kit --check",
+    "check:waits": "node scripts/check-waits.mjs",
+    "check:scenario-data": "node scripts/check-scenario-data.mjs",
+    "check:priorities": "node scripts/check-priorities.mjs"
   },
   "devDependencies": {
     "@eslint/config-helpers": "^0.5.5",
     "@eslint/js": "^9.39.4",
-    "@igs/mobile-kit": "0.33.0",
-    "@igs/mobile-tooling": "0.18.2",
+    "@igs/mobile-kit": "0.37.0",
+    "@igs/mobile-tooling": "0.21.1",
     "@types/node": "^25.0.0",
     "@typescript-eslint/eslint-plugin": "^8.58.0",
     "@typescript-eslint/parser": "^8.58.0",
@@ -101,13 +104,18 @@
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "^8.69.0",
-    "wdio-wait-for": "^3.1.0"
+    "wdio-wait-for": "^3.1.0",
+    "@igs/mobile-usage": "0.2.2"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.1",
-    "@igs/mobile-core": "0.16.0",
-    "@igs/mobile-wdio": "0.11.0",
-    "adbkit-apkreader": "^3.2.0",
-    "node-apk-parser": "^0.2.3"
+    "@igs/mobile-core": "0.20.2",
+    "@igs/mobile-healing": "0.2.2",
+    "@igs/mobile-wdio": "0.17.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   }
 }

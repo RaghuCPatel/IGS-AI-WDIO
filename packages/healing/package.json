@@ -1,0 +1,104 @@
+{
+  "name": "@igs/mobile-healing",
+  "description": "Self-healing locators (decision A13), opt-in: the runner-neutral healer (settings, sanitized evidence, prompt, cache, heal log, Anthropic backend) and, under ./wdio (ESM), the UICommands element recovery. Off until a repo configures it; heal never runs in CI.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IGS/igs-test-automation-mobile.git",
+    "directory": "packages/healing"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "version": "0.2.2",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./anthropic": {
+      "import": {
+        "types": "./dist/anthropic.d.mts",
+        "default": "./dist/anthropic.mjs"
+      },
+      "require": {
+        "types": "./dist/anthropic.d.ts",
+        "default": "./dist/anthropic.js"
+      }
+    },
+    "./wdio": {
+      "import": {
+        "types": "./dist/wdio/index.d.mts",
+        "default": "./dist/wdio/index.mjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "anthropic": [
+        "dist/anthropic.d.ts"
+      ],
+      "wdio": [
+        "dist/wdio/index.d.mts"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/anthropic.ts --format cjs,esm --dts --clean --no-config && tsup src/wdio/index.ts --format esm --dts --no-config --out-dir dist/wdio --external @igs/mobile-healing",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "pretest": "npm run build",
+    "test": "node ../../tools/run-node-tests.mjs test"
+  },
+  "dependencies": {
+    "@igs/mobile-core": "0.20.2",
+    "@igs/mobile-usage": "0.2.2"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/sdk": ">=0.129.0 <1",
+    "@igs/mobile-wdio": ">=0.14.0 <1",
+    "@wdio/allure-reporter": "^9.21.0",
+    "@wdio/globals": "^9.21.0",
+    "webdriverio": "^9.21.0"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/sdk": {
+      "optional": true
+    },
+    "@igs/mobile-wdio": {
+      "optional": true
+    },
+    "@wdio/allure-reporter": {
+      "optional": true
+    },
+    "@wdio/globals": {
+      "optional": true
+    },
+    "webdriverio": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "0.129.0",
+    "@igs/mobile-wdio": "0.17.2",
+    "@types/node": "25.5.0",
+    "@wdio/allure-reporter": "9.33.1",
+    "@wdio/globals": "9.33.1",
+    "allure-js-commons": "3.16.0",
+    "webdriverio": "9.33.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "private": true
+}

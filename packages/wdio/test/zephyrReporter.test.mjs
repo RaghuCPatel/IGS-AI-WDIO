@@ -94,3 +94,24 @@ test("a disabled helper is never called", async () => {
   await tick();
   assert.deepEqual(calls, []);
 });
+
+test("a retried test keeps one execution: a second start adds none, only the last result posts", async () => {
+  const { calls, helper } = fakeHelper();
+  const reporter = newReporter(helper);
+  // mocha retries: attempt 1 fails (WDIO calls onTestRetry, not onTestFail), attempt 2 passes.
+  reporter.onTestStart(testStats("T1001 a"));
+  reporter.onTestRetry?.(testStats("T1001 a", { error: new Error("flaky") }));
+  reporter.onTestStart(testStats("T1001 a"));
+  reporter.onTestPass(testStats("T1001 a"));
+  // The same title in a later, separate run of the test starts a new execution.
+  reporter.onTestStart(testStats("T1001 a"));
+  reporter.onTestFail(testStats("T1001 a", { error: new Error("broken") }));
+  await synchronised(reporter);
+  assert.deepEqual(calls, [
+    ["createRunCycle"],
+    ["addAndMarkInProgress", "Suite T1001 a"],
+    ["postResult", "Suite T1001 a", "passed"],
+    ["addAndMarkInProgress", "Suite T1001 a"],
+    ["postResult", "Suite T1001 a", "failed", "broken"],
+  ]);
+});

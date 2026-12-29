@@ -2,7 +2,11 @@
 
 The hand-over file: what is done, what is next, the open decisions. Update it with every change.
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-29_
+
+**2026-12-29:** brought up to mobile-common `a156fff` and capture-mobile `ba78ca6` (CHANGELOG.md).
+The next port starts from those two commits. Static checks and package tests pass; no device,
+browser or Device Farm run, and no CI run (no remote).
 
 ## State
 

@@ -187,6 +187,7 @@ function context(cfg) {
     audit: {
       rationaleDir: "",
       rationaleNote: "",
+      sessionStateGlob: "",
       ...cfg.audit,
     },
   };

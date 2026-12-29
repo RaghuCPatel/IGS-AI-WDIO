@@ -122,7 +122,7 @@
     "audit": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Audit rationale settings. All optional; defaults shown.",
+      "description": "Audit settings. All optional; defaults shown.",
       "properties": {
         "rationaleDir": {
           "type": "string",
@@ -131,6 +131,11 @@
         "rationaleNote": {
           "type": "string",
           "description": "Text appended after the rationale heading. Default \"\"."
+        },
+        "sessionStateGlob": {
+          "type": "string",
+          "pattern": "^[^'\"]*$",
+          "description": "C5.5: an extended regular expression (grep -E) matched against repo-relative paths; a staged or new file it matches blocks the gate (session state, saved tokens: never commit them), e.g. \"(^|/)\\\\.state/\". Default \"\": C5.5 is skipped (reported as unchecked, not as a pass)."
         }
       }
     },

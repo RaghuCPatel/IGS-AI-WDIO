@@ -8,21 +8,19 @@ paths, base URLs, credentials) stays in each repo and is passed in.
 repos are ESM. Peer dependencies: `@wdio/globals`, `@wdio/allure-reporter`, `@wdio/reporter` and
 `webdriverio` 9.21+ or 10, and `expect-webdriverio` 6.
 
-| Export                                  | What                                                                                                        |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `UICommands`                            | the page-object action layer: `generic*` commands with Allure steps (below)                                 |
-| `captureGenericScreenshot(name, zoom?)` | saves + attaches a screenshot and returns its path (§8.1 pre-save screenshot)                               |
-| `assert*` (19)                          | hard assertions — the test stops at the first failure (below)                                               |
-| `softAssert*` (16)                      | soft assertions — record the failure, keep going, fail the test at its end (below)                          |
-| `ZephyrReporter`                        | WDIO reporter: posts each test's result to Zephyr Scale during the run (below)                              |
-| `configureSelfHealing(settings)`        | turns on self-healing locators for `UICommands` (off by default, below)                                     |
-| `getPlatform()`                         | `"ios"` or `"android"` for the running session; page objects use it to pick platform-keyed locators         |
-| `resetApp(id, opts)`                    | leaves the app freshly installed or with its data cleared, then launched (below)                            |
-| `ScreenshotManager`                     | attaches base64 screenshots to the Allure report (`attachFailureScreenshot`, `attachSuccessScreenshot`)     |
-| `configureScreenshots(settings)`        | global screenshot switch and the date-time strip (0.10.0, below); `screenshotsEnabled()`, `SCREENSHOTS_ENV` |
-| `createWdioConfig(options)`             | the run config: device detection, splitting across devices, local Appium or BrowserStack (below)            |
-| `createWebWdioConfig(options)`          | the web run config: local Chrome / Edge / Firefox, headed or headless, same reporting (0.11.0, below)       |
-| `isWebSession()`                        | `true` in a desktop browser session (0.11.0); `getPlatform()` is for device sessions only                   |
+| Export                                  | What                                                                                                                    |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `UICommands`                            | the page-object action layer: `generic*` commands with Allure steps (below)                                             |
+| `captureGenericScreenshot(name, zoom?)` | saves + attaches a screenshot and returns its path (§8.1 pre-save screenshot)                                           |
+| `assert*` (19)                          | hard assertions — the test stops at the first failure (below)                                                           |
+| `softAssert*` (16)                      | soft assertions — record the failure, keep going, fail the test at its end (below)                                      |
+| `ZephyrReporter`                        | WDIO reporter: posts each test's result to Zephyr Scale during the run (below)                                          |
+| `setElementRecovery(fn)`                | the hook `UICommands` calls when an element is missing (none by default; self-healing is `@igs/mobile-healing`, 0.14.0) |
+| `getPlatform()`                         | `"ios"` or `"android"` for the running session; page objects use it to pick platform-keyed locators                     |
+| `resetApp(id, opts)`                    | leaves the app freshly installed or with its data cleared, then launched (below)                                        |
+| `ScreenshotManager`                     | attaches base64 screenshots to the Allure report (`attachFailureScreenshot`, `attachSuccessScreenshot`)                 |
+| `configureScreenshots(settings)`        | global screenshot switch and the date-time strip (0.10.0, below); `screenshotsEnabled()`, `SCREENSHOTS_ENV`             |
+| `createWdioConfig(options)`             | the run config: device detection, splitting across devices, local Appium or BrowserStack (below)                        |
 
 ## `createWdioConfig(options)`
 
@@ -49,7 +47,14 @@ export const config = createWdioConfig({
 });
 ```
 
-Every option is required (no defaults: each repo states its own). `import.meta.dirname` needs
+Every option is required (no defaults: each repo states its own), except `waitTimeouts` (0.15.0):
+the named wait tiers (`@igs/mobile-core/timeouts`) to change in every worker, e.g.
+`waitTimeouts: { long: 45000 }`; unset keeps the defaults; and `retries` (0.16.0): how many
+more times a failed test runs (mocha `retries`, 0 to 3; unset = 0). A retry runs the
+`beforeEach` hooks again, not `before`; a test that passes on a retry is reported as flaky
+(`igs-analyze-run`), not as a pass, and Zephyr gets one execution with the last attempt's
+result. A spec that must not repeat (one that counts towards an account lockout) sets
+`this.retries(0)` in its `describe(function () { … })`. `import.meta.dirname` needs
 Node 20.11 or later. The app repo installs what the config runs on: `@wdio/cli`,
 `@wdio/local-runner`, `@wdio/mocha-framework`, `@wdio/spec-reporter`, `@wdio/allure-reporter`,
 `@wdio/appium-service` and `appium` (with its drivers) for local runs, and
@@ -313,17 +318,20 @@ runner's `waitforTimeout`) before they fail, so a page object needn't wait first
 compare what the Business Function already returned.
 
 **Soft asserts need one line in `wdio.conf.ts`.** They record failures with `expect.soft`;
-expect-webdriverio's `SoftAssertionService` then marks the test failed at its end when any soft
-assertion failed. Without the service, a failed soft assert is logged and attached but the test
-still passes:
+the soft assertion service then marks the test failed at its end when any soft assertion
+failed. Without the service, a failed soft assert is logged and attached but the test still
+passes. `createWdioConfig` registers it; a config of your own registers
+`RetrySafeSoftAssertionService` (0.16.0): expect-webdriverio's `SoftAssertionService`, except that
+each attempt of a retried test starts with no soft failures (the original keeps a failed attempt's,
+and the passing retry then fails on them):
 
 ```ts
 // config/wdio.conf.ts
-import { SoftAssertionService } from "expect-webdriverio";
+import { RetrySafeSoftAssertionService } from "@igs/mobile-wdio";
 
 export const config = {
   // …
-  services: ["appium", [SoftAssertionService, {}]], // keep the repo's other services
+  services: ["appium", [RetrySafeSoftAssertionService, {}]], // keep the repo's other services
 };
 ```
 
@@ -373,46 +381,15 @@ export {
 } from "@igs/mobile-wdio";
 ```
 
-## Self-healing locators (decision A13)
+## Element recovery (0.14.0)
 
-`UICommands` can recover from a locator that no longer finds its element. It is **off** until the
-repo calls `configureSelfHealing` (settings, modes, the AI backend and what is sent are in
-`@igs/mobile-core`'s README, "Self-healing locators"):
-
-```ts
-// utilities/web/uiCommands.ts (once, before tests run)
-import { configureSelfHealing } from "@igs/mobile-wdio";
-import { createAnthropicHealer } from "@igs/mobile-core/healing/anthropic";
-
-configureSelfHealing({
-  mode: "off",
-  backend: createAnthropicHealer({ model: "claude-sonnet-5-5" }),
-});
-```
-
-- **Which commands heal:** every action or read on a target element — `genericClick`,
-  `genericDoubleClick`, `genericSetValue`, `genericClearValue`, `genericTypeSequentially`,
-  `genericSelectByValue`, `genericSelectCustomDropdown` (its first tap), `genericMoveTo`,
-  `genericSelectCheckbox`, `genericDeselectCheckbox`, `genericScrollIntoView`, `genericLongPress`,
-  `genericGetText`, `genericGetValue`. **Never** a wait (`genericWaitFor*`, so the page object's
-  gate wait still fails on a missing element), a state check (`genericIs*`) or an assertion.
-- **When:** only for the error WebdriverIO raises when a locator finds nothing ("element wasn't
-  found"). An element that is found but can't be used (not interactable, disabled) is not a
-  locator problem and is never healed, and neither is anything in a web view: **native screens
-  only**.
-- **How:** it reads the screen's page source (`browser.getPageSource()`), keeps the visible
-  elements with an identifier, text or tap target (typed text and passwords never), ranks them by
-  the step's words (best 50), and asks the backend. The proposal is **verified** on the live
-  screen: its selector must match exactly one element and that element must be displayed within
-  5 s, else it is never used.
-- **`suggest`:** the step still fails with its own error; the verified proposal is attached to
-  the report ("[self-healing] suggestion"), tagged `self-healing-suggestion`, and logged.
-- **`heal`:** the step retries once with the verified element, tagged `self-healed`, and the
-  report says it is **not a clean pass**. Local runs only: in CI (`CI`, `CODEBUILD_BUILD_ID` or, on the AWS Device Farm test host, `DEVICEFARM_TEST_PACKAGE_PATH` is set) it runs as `suggest`.
-- **Never written back.** A suggestion or heal is evidence; the fix is a page-object change made
-  through `igs-heal-test-scripts`, then a PR. The audit gate blocks a committed `heal` mode (C1.6).
-- **Off means off:** with healing off, `UICommands` behaves exactly as before and the page
-  source is never read.
+When an action or a read can't find its element ("not found"), `UICommands` asks the registered
+element recovery (`setElementRecovery`, `getElementRecovery`, `isMissingElementError`) for an
+element to retry with. With none registered (the default) the step fails with its original error,
+exactly as before; any other error, waits and assertions never use it. Self-healing registers
+itself here when a repo imports `@igs/mobile-healing/wdio`
+([its README](../healing/README.md)); until 0.13.x it was built into this package (IGS review
+CW-032).
 
 ## `ZephyrReporter`
 
@@ -436,7 +413,7 @@ In an app repo, WDIO loads the reporter by path, so a one-line file gives it the
 export { ZephyrReporter as default } from "@igs/mobile-wdio";
 ```
 
-## `resetApp(bundleId, { cloud, iosAppPath })`
+## `resetApp(bundleId, { cloud, iosAppPath, ready, stepTimeoutMs })`
 
 | Platform / where | What it does                                                                             |
 | ---------------- | ---------------------------------------------------------------------------------------- |
@@ -444,8 +421,13 @@ export { ZephyrReporter as default } from "@igs/mobile-wdio";
 | iOS, cloud       | `terminateApp` (ignored if not running), then `activateApp`                              |
 | iOS, local       | `mobile: removeApp`, reinstall `iosAppPath` with `ideviceinstaller`, `mobile: launchApp` |
 
-Its short pauses are OS lifecycle waits (uninstall, install, launch settling) with no app UI to
-wait on: the bounded hard-wait exception in AGENTS.md rule 5, each marked `audit-allow: C4.1`.
+No fixed pauses (0.13.0, IGS review AR165-016; before, five pauses cost 4–8 s per test): each
+step waits for the app state Appium reports (`queryAppState`, `APP_STATE`): stopped after
+`terminateApp` / `clearApp`, uninstalled after `removeApp`, installed after the reinstall, and **in
+the foreground** after the launch, polled every 250 ms and bounded by `stepTimeoutMs` (default
+30000). Then `ready`, when given: the app's own "ready" signal, e.g. a bounded wait for the
+sign-in screen's first field. A driver that cannot report the app state skips those waits (the
+next wait on the app's screen still holds the test back).
 
 In an app repo, a small wrapper supplies the app's identity:
 
@@ -459,9 +441,22 @@ export async function resetAppUnderTest(): Promise<void> {
   await resetApp(bundleId, {
     cloud: process.env.EXECUTION_ENV === "cloud",
     iosAppPath: IOS_APP.path,
+    // optional: the app is ready when its first screen shows
+    ready: () => $("~Email").waitForDisplayed({ timeout: 30000 }),
   });
 }
 ```
+
+## Log line context (0.12.0)
+
+`createWdioConfig` makes every `log.*` line (`@igs/mobile-core/log`) written in a worker
+carry the worker and the running test's ID: `[<time>] [INFO] [w1-0 TC007] message`. The ID is what
+the app's `testId` pattern matches in the `it()` title, without its brackets (`[TC007] Login works`
+→ `TC007`), else the title's first 40 characters; between tests only the worker shows. It registers
+`wdioLogContext` in the worker's `before` hook and records the test in `beforeTest` / `afterTest`
+(`setWdioLogTest`). A repo with its own config can call `registerWdioLogContext({ testId, workerId:
+process.env.WDIO_WORKER_ID })` and `setWdioLogTest(test.title)` itself. (IGS review CW-013; the
+Playwright twin is web-common's `@igs/web-playwright/logContext`.)
 
 ## Verification
 
@@ -485,11 +480,7 @@ step and in no file of `allure-results/` (nothing is confirmed, so no lock is se
 on `APPIUM_HOST:APPIUM_PORT` (default `127.0.0.1:4723`) started with `--relaxed-security` (the
 PIN screen opens by intent through `mobile: shell`) and a booted device `ANDROID_UDID` (default
 `emulator-5554`); without Appium it fails, never skips. Verified 2026-10-16 on a Pixel 7 API 34
-emulator, Appium 2.4.1, UiAutomator2 2.42.0. iOS is not covered (needs macOS / BrowserStack). The healing tests (no device, no AI) cover the
-page-source reader and what it leaves out, the ranking, every selector a proposal builds,
-verification, and `UICommands` in each mode: `off` reads and sends nothing, `suggest` records and
-still fails, `heal` retries with the verified element (and runs as `suggest` in CI), a found-but-
-unusable element, a wait and a web view never heal, and a cached heal costs one AI call. The rest: the platform switch, every `resetApp` path
+emulator, Appium 2.4.1, UiAutomator2 2.42.0. iOS is not covered (needs macOS / BrowserStack). The rest: the platform switch, every `resetApp` path
 (including the local-iOS check that fails before touching the device), and a screenshot attach
 with no reporter running. The assertion tests use the real expect-webdriverio with fake
 elements: every hard assert passes on a match and throws on a mismatch, a failure attaches a

@@ -41,7 +41,9 @@ before(
         assert.fail(`no Appium at ${APPIUM} (${e.message}) — start it with --relaxed-security`),
     );
     assert.equal(status.value?.ready, true, `Appium at ${APPIUM} is not ready`);
-    out = fs.mkdtempSync(path.join(os.tmpdir(), "device-run-"));
+    // DEVICE_RUN_OUT keeps the results (Device Farm collects them as artifacts).
+    out = process.env.DEVICE_RUN_OUT ?? fs.mkdtempSync(path.join(os.tmpdir(), "device-run-"));
+    fs.mkdirSync(out, { recursive: true });
     results = path.join(out, "allure-results");
     const run = spawnSync(process.execPath, [wdioCli, "run", path.join(fixture, "wdio.conf.mjs")], {
       cwd: out,
@@ -59,7 +61,7 @@ before(
   },
   { timeout: 600_000 },
 );
-after(() => out && fs.rmSync(out, { recursive: true, force: true }));
+after(() => out && !process.env.DEVICE_RUN_OUT && fs.rmSync(out, { recursive: true, force: true }));
 
 const failure = (id) => {
   const f = digest.failures.find((x) => x.id === id);

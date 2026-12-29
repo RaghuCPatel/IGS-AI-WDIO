@@ -37,6 +37,31 @@ const toolRepoKeys = new Set([
 const shortName = (pkg) =>
   pkg.repository?.directory ? path.basename(pkg.repository.directory) : pkg.name.split("/").pop();
 
+/** `fs.realpathSync` of `p`; for a path that is gone, of its nearest existing folder. */
+function realPath(p) {
+  try {
+    return fs.realpathSync.native(p);
+  } catch {
+    const parent = path.dirname(p);
+    return parent === p ? p : path.join(realPath(parent), path.basename(p));
+  }
+}
+
+/**
+ * `file` as printed: forward-slash and relative to `cwd`. When the two are spelled through
+ * different links (macOS `/var` → `/private/var`, a junction, an 8.3 name) the plain relative
+ * path climbs out and back in; the resolved one is used then, if it is shorter. A file really
+ * outside `cwd` keeps its `../` path.
+ */
+export function displayPath(cwd, file) {
+  let shown = path.relative(cwd, file);
+  if (shown === ".." || shown.startsWith(`..${path.sep}`) || path.isAbsolute(shown)) {
+    const resolved = path.relative(realPath(cwd), realPath(file));
+    if (resolved.length < shown.length) shown = resolved;
+  }
+  return shown.split(path.sep).join("/");
+}
+
 /** Every `.ts` file under `dir` (recursive), `.d.ts` excluded, sorted. */
 export function tsFiles(dir, skip = () => false) {
   const out = [];

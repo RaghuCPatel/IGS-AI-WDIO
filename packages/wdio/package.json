@@ -1,6 +1,6 @@
 {
   "name": "@igs/mobile-wdio",
-  "version": "0.11.0",
+  "version": "0.17.2",
   "description": "WebdriverIO / Appium helpers shared by the mobile app repos: UICommands, hard and soft assertions, a Zephyr Scale reporter, platform detection, app reset, Allure screenshots.",
   "license": "UNLICENSED",
   "type": "module",
@@ -21,32 +21,34 @@
     "pretest": "npm run build",
     "test": "node ../../tools/run-node-tests.mjs test",
     "pretest:device": "npm run build",
-    "test:device": "node --test test/device/*.device.mjs"
+    "test:device": "node --test test/device/*.device.mjs",
+    "pretest:device:ios": "npm run build",
+    "test:device:ios": "node --test test/device/ios-settings.ios.mjs"
   },
   "dependencies": {
-    "@igs/mobile-core": "0.16.0"
+    "@igs/mobile-core": "0.20.2"
   },
   "peerDependencies": {
-    "@wdio/allure-reporter": "^9.21.0 || ^10.0.0",
-    "@wdio/globals": "^9.21.0 || ^10.0.0",
-    "@wdio/reporter": "^9.21.0 || ^10.0.0",
-    "expect-webdriverio": "^6.0.0",
-    "webdriverio": "^9.21.0 || ^10.0.0"
+    "@wdio/allure-reporter": "^9.21.0",
+    "@wdio/globals": "^9.21.0",
+    "@wdio/reporter": "^9.21.0",
+    "expect-webdriverio": "^6.0.0 || ^7.0.1",
+    "webdriverio": "^9.21.0"
   },
   "devDependencies": {
     "@types/node": "25.5.0",
-    "@wdio/allure-reporter": "9.32.0",
-    "@wdio/cli": "9.32.0",
-    "@wdio/globals": "9.31.3",
-    "@wdio/local-runner": "9.32.0",
-    "@wdio/mocha-framework": "9.32.0",
-    "@wdio/reporter": "9.32.0",
-    "allure-js-commons": "3.13.0",
-    "expect-webdriverio": "6.1.0",
-    "webdriverio": "9.32.0"
+    "@wdio/allure-reporter": "9.33.1",
+    "@wdio/cli": "9.33.1",
+    "@wdio/globals": "9.33.1",
+    "@wdio/local-runner": "9.33.1",
+    "@wdio/mocha-framework": "9.33.1",
+    "@wdio/reporter": "9.33.1",
+    "allure-js-commons": "3.16.0",
+    "expect-webdriverio": "7.0.1",
+    "webdriverio": "9.33.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "private": true
 }

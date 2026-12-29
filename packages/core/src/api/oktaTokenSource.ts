@@ -18,6 +18,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { log } from "../log";
 
 /** What the sign-in step saves and the token source reads. */
 export type SavedApiToken = {
@@ -95,19 +96,32 @@ export function readOktaTokens(
 
 /**
  * Saves the tokens. Written to a temporary name and then renamed, so a parallel process never
- * reads half a file.
+ * reads half a file. The file is readable by its owner only (mode 0600).
  * @param file - the gitignored token file
  * @param token - the tokens to save
  */
 export function saveApiToken(file: string, token: SavedApiToken): void {
   const temp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(temp, JSON.stringify(token));
+  // Owner-only: the file holds the access token and the rotating refresh token. The folder mode
+  // applies only to a folder created here; Windows ignores both.
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(temp, JSON.stringify(token), { mode: 0o600 });
   fs.renameSync(temp, file);
+}
+
+const warned = new Set<string>();
+
+/** Warns, once per file, when other users of the machine can read the token file (POSIX). */
+function warnIfShared(file: string): void {
+  if (process.platform === "win32" || warned.has(file)) return;
+  if ((fs.statSync(file).mode & 0o077) === 0) return;
+  warned.add(file);
+  log.warn(`The API token file is readable by other users. Run: chmod 600 "${file}"`);
 }
 
 function readSaved(file: string): SavedApiToken | undefined {
   if (!fs.existsSync(file)) return undefined;
+  warnIfShared(file);
   return JSON.parse(fs.readFileSync(file, "utf8")) as SavedApiToken;
 }
 
@@ -124,7 +138,7 @@ async function withLock<T>(file: string, again: string, work: () => Promise<T>):
   const started = Date.now();
   for (;;) {
     try {
-      fs.mkdirSync(lock);
+      fs.mkdirSync(lock, { mode: 0o700 });
       break;
     } catch {
       const age = fs.existsSync(lock) ? Date.now() - fs.statSync(lock).mtimeMs : 0;

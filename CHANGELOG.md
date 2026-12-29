@@ -3,6 +3,21 @@
 All notable changes to this repo. The shared packages under `packages/` follow semver (a minor
 version for a breaking change while they are 0.x); bump the package's version with its change.
 
+## 2026-12-29 — brought up to mobile-common `a156fff` and capture-mobile `ba78ca6`
+
+core 0.20.2, wdio 0.17.2, tooling 0.21.1, kit 0.37.0, usage 0.2.2, healing 0.2.2.
+
+- **Breaking:** usage tracking and self-healing moved to `@igs/mobile-usage` and `@igs/mobile-healing`.
+- **Breaking:** Node 22 or later.
+- Test retries and named wait tiers; run limits in `config/runTimeouts.ts` (test 600 s, wait 30 s,
+  one retry); app waits in `utilities/config/waits.ts`.
+- Device Farm runs for iOS (`testspec.ios.yaml`); **not yet run on a device**.
+- New gates `check:waits`, `check:scenario-data`, `check:priorities` (also in CI); lint now rejects
+  `console` and over-long files.
+- Kept from IGS only: the web support (`web/`, web commands now in `uiCommandsWebPage.ts`) and the
+  test-case import. C10.3 (app reset) applies to the mobile render only.
+- Not taken: the client's apps, run-study setup, app-specific iOS settings and the package registry.
+
 ## 2026-12-08 — wdio 0.11.0, kit 0.33.0: web apps on WebdriverIO, and the web/ test project
 
 **Why.** The same skills and framework, for a web app in a desktop browser instead of a native app

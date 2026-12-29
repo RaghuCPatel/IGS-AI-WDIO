@@ -1,3 +1,4 @@
+import { displayPath } from "./sources.mjs";
 // Convention check: code the map cannot place is silently missing from it, so it is reported.
 //   error    a spec it() / test() title without a test case ID: [ST-1-TC01], [TC001] or T2113:
 //            (or one used twice)
@@ -19,7 +20,6 @@
 //   warning  behaviour facts still in app-knowledge.md §3 when the app has an app-behaviour.md:
 //            they belong in the Product Owners' file; still read, so a warning. An app with no
 //            app-behaviour.md yet is not reported (rule 5)
-import path from "node:path";
 
 /**
  * @param {{ untitledTests: object[], duplicateTests: object[], mismatchedLocators?: object[],
@@ -43,7 +43,7 @@ export function conventionFindings(code, freeTextNeededBy, cwd, legacyStoryNotes
       return false;
     });
   const level = (...xs) => (xs.some(hit) ? "error" : "warning");
-  const shown = (f) => path.relative(cwd, f).split(path.sep).join("/");
+  const shown = (f) => displayPath(cwd, f);
   return [
     ...code.untitledTests.map((t) => ({
       level: "error",

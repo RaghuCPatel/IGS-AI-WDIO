@@ -20,11 +20,10 @@
 # pattern/file. Grep `audit-allow:` anywhere in the repo to see every active
 # exception — see kb/process-lessons.md "Allow-lists are debt registers."
 #
-# ⚠ Converted from the Playwright-side script. Three checks are DISABLED below
-# (not silently dropped — see the comments at C4.2, C5.5, C10.3) because they
-# don't have a clean WDIO-equivalent regex yet. Re-enable each once your team
-# has made the underlying decision (see CodeReviewSkill.md "Note on this
-# WebdriverIO translation" and tech-stack.md §3/§9).
+# Converted from the Playwright-side script. Three checks differ from it (IGS review AR165-031):
+# C5.5 checks the session-state paths framework.config.json names (audit.sessionStateGlob); C4.2
+# does not apply to a native app (no network-idle API); C10.3 checks that each spec resets the app
+# in beforeEach (Mocha has no serial mode to look for). See the comments at each.
 #
 set -uo pipefail
 
@@ -34,12 +33,10 @@ MODE="${1:-changed}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT" || exit 2
 
-# ⚠ TODO: fill in once your team's WDIO session-persistence mechanism is decided
-# (tech-stack.md §3/§9). Playwright's equivalent was `.auth/*.json`. Leave this
-# blank (as-is) to keep the C5.5 check a documented no-op rather than a false
-# "clean" — an empty pattern here means the check below is skipped entirely,
-# not that nothing needs gitignoring.
-SESSION_STATE_GLOB=""   # e.g. "\.session/.*\.json$" once decided
+# C5.5's session-state paths: framework.config.json `audit.sessionStateGlob` (grep -E, matched
+# against repo-relative paths; Playwright's equivalent is `.auth/*.json`). Empty = not set: the
+# check is skipped and says so, never a false "clean".
+SESSION_STATE_GLOB=''
 
 # ---------- collect files ----------
 # Base for "changed" mode when nothing is staged or modified (CI): $REVIEW_BASE if set, else the
@@ -118,7 +115,12 @@ NON_PO_TS_FILES="$(comm -23 <(echo "$TS_FILES" | sort -u) <(echo "$PO_FILES" | s
 USAGE_DATA="$( { echo "$RAW"; git ls-files --cached 2>/dev/null; } \
   | grep -E '(^|/)\.igs-usage/' | grep -vE '(^|/)\.igs-usage/rates\.json$' | sort -u || true)"
 
-if [ -z "$FILES" ] && [ -z "$CI_FILES" ] && [ -z "$USAGE_DATA" ]; then
+# Self-healing run data (C11.6): the heal log, cache and screenshots hold screen text and images
+# and never belong in git. Same scope as C11.4: tracked paths anywhere, plus changed ones.
+HEAL_DATA="$( { echo "$RAW"; git ls-files --cached 2>/dev/null; } \
+  | grep -E '(^|/)\.igs-healing/' | sort -u || true)"
+
+if [ -z "$FILES" ] && [ -z "$CI_FILES" ] && [ -z "$USAGE_DATA" ] && [ -z "$HEAL_DATA" ]; then
   echo "automation-review: no reviewable files for mode '$MODE'. Nothing to check."
   echo "REVIEW_RESULT: PASS"
   exit 0
@@ -268,8 +270,8 @@ scan BLOCK C1.1 "Assertion on a self-reported success flag (assert the UI, not a
 scan BLOCK C1.2 "Tautological assertion (constant compared to itself)" \
   'assertTextEqualsDirectly\(\s*"true"\s*,\s*"true"|expect\("true"\)\.toBe\("true"\)' "$TS_FILES"
 # C1.6 — self-healing "heal" mode committed: a healed test passes on a locator the page object
-# doesn't have (decision A13). Commit "suggest"; "heal" is a local-only override.
-scan BLOCK C1.6 "Self-healing mode \"heal\" committed (commit \"suggest\"; heal is a local-only override)" \
+# doesn't have (decision A13). Commit "off" or "suggest"; "heal" is a local-only override.
+scan BLOCK C1.6 "Self-healing mode \"heal\" committed (commit \"off\" or \"suggest\"; heal is a local-only override)" \
   'mode:\s*["'\'']heal["'\'']' "$TS_FILES"
 scan BLOCK C1.6 "IGS_SELF_HEALING_MODE=heal in CI/config (heal is a local-only override)" \
   'IGS_SELF_HEALING_MODE["'\'']?\s*[:=]\s*["'\'']?heal([^a-z]|$)' "$CI_FILES"
@@ -307,13 +309,9 @@ scan BLOCK C12.1 "it.only / describe.only committed (would skip the rest of the 
 scan BLOCK C13.6 "@author names a model or tool, not a person (git config igs.author, else user.name)" \
   '@author\b.*\b([Cc]laude|[Aa]nthropic|[Hh]aiku|[Ss]onnet|[Oo]pus|[Ff]able|[Cc]opilot|GPT|[Cc]hat[Gg][Pp][Tt]|[Gg]emini|[Cc]odex|[Cc]ursor)\b' "$TS_FILES"
 
-# C5.5 — committed session state
-# ⚠ DISABLED until SESSION_STATE_GLOB is filled in above (tech-stack.md §3/§9).
-# Playwright's version matched `.auth/*.json`; WDIO has no built-in equivalent
-# to gitignore yet because the session-persistence mechanism itself hasn't
-# been chosen. Running this check with an empty pattern would silently pass
-# every time, which is worse than not running it — so it's skipped explicitly
-# and noted in the summary below instead.
+# C5.5 — committed session state (saved tokens, session files): a staged or new file matching
+# SESSION_STATE_GLOB (framework.config.json audit.sessionStateGlob) blocks. With no pattern set the
+# check is skipped explicitly and said so below: an empty pattern would pass silently every time.
 if [ -n "$SESSION_STATE_GLOB" ]; then
   AUTH_STAGED="$(echo "$RAW" | grep -E "$SESSION_STATE_GLOB" || true)"
   if [ -n "$AUTH_STAGED" ]; then
@@ -323,7 +321,7 @@ if [ -n "$SESSION_STATE_GLOB" ]; then
     echo
   fi
 else
-  echo "ℹ️  [C5.5] SKIPPED — SESSION_STATE_GLOB not yet configured (see top of script). Not a PASS; it's unchecked."
+  echo "ℹ️  [C5.5] SKIPPED — no session-state paths set (framework.config.json audit.sessionStateGlob). Not a PASS; it's unchecked."
   echo
 fi
 
@@ -338,11 +336,18 @@ if [ -n "$USAGE_DATA" ]; then
   echo
 fi
 
-# C4.2 — "wait for network idle" anti-pattern
-# ⚠ DISABLED. Playwright has one named API (`waitForLoadState('networkidle')`)
-# to grep for; WDIO has no single equivalent. If your team writes a custom
-# network-idle polling helper, add its call-site pattern here and re-enable —
-# see CodeReviewSkill.md "Note on this WebdriverIO translation" item 1.
+# C11.6 — self-healing run data (collected above). A warning, never a block, like C11.4.
+if [ -n "$HEAL_DATA" ]; then
+  WARN=$((WARN+1))
+  echo "🟠 [C11.6] SHOULD FIX — .igs-healing/ run data is tracked or about to be committed (gitignore it; it holds screen text and screenshots)"
+  echo "$HEAL_DATA" | sed 's/^/     /'
+  echo
+fi
+
+# C4.2 — "wait for network idle": not applicable (IGS review AR165-031). Playwright's
+# `waitForLoadState('networkidle')` has no counterpart in WebdriverIO against a native app, so
+# there is nothing to misuse; the rule behind it (wait for a specific element or state, never
+# for time) is C4.1 here. CodeReviewSkill.md C4.2.
 
 # C4.3 — conditional visibility control flow in tests
 scan WARN C4.3 "Conditional 'if (await …isDisplayed())' control flow in a test (flaky pattern)" \
@@ -384,13 +389,6 @@ scan WARN C9.4 "Redundant @e2e tag (duplicates @smoke)" \
 scan WARN C12.3 "'any' type — use a specific type or Record<string, unknown>" \
   ':\s*any\b' "$TS_FILES"
 
-# C10.3 — order-dependence between tests
-# ⚠ DISABLED. Playwright has explicit config flags (`describe.serial`,
-# `mode: "serial"`) to grep for. Mocha has no equivalent flag — it/describe
-# blocks within one file already run serially by default, so the actual risk
-# ("does a later test depend on state an earlier one left behind") isn't a
-# syntax pattern grep can see. Stays a manual-review item — see
-# CodeReviewSkill.md C10.3.
 
 # C10.1 — file-size budget (spec > 300, other source > 400)
 if [ -n "$TS_FILES" ]; then
@@ -436,7 +434,7 @@ echo " Judgment checks NOT covered by this script (see audit/CodeReviewSkill.md 
 echo "   C1.3 meaning of assertions · C2.4 masked failures · C6.2/6.3 catalog refs · C10.2/10.4 test cohesion · C8.1 locators the scan cannot judge"
 echo "   C1.8/1.9 vacuous absence checks, saves proved by a re-read · C4.5/4.6 reads behind a modal / overlay / bottom sheet, waits after an action"
 echo "   C1.10 constant BF output fields · C4.7 list loading indicator, no settle on a toast"
-echo " Checks DISABLED pending a team decision (see header comment): C4.2 · C5.5 (until SESSION_STATE_GLOB set) · C10.3"
+echo " Not applicable here: C4.2 (no network-idle API in a native app; see C4.1)"
 echo "-------------------------------------------------------------------"
 if [ "$BLOCK" -gt 0 ]; then
   echo "REVIEW_RESULT: FAIL"

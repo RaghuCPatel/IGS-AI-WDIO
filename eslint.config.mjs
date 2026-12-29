@@ -7,6 +7,29 @@ import { buildEslintConfig as buildSharedEslintConfig } from "@igs/mobile-toolin
 // the repo root it is ignored, from web/ (eslint run there) the pattern matches nothing.
 const ROOT_IGNORES = ["packages/**", "web/**"];
 
+// Everything writes through `log` (@igs/mobile-core/log: level, time, test context and
+// masked secrets), never console (IGS review AR-165, AR165-021). Repo-owned: the shared preset
+// has no such rule. A progress line that rewrites itself uses process.stdout.write.
+const NO_CONSOLE = {
+  files: ["**/*.ts"],
+  rules: { "no-console": "error" },
+};
+
+// The audit's size budget (C10.1: a spec over 300 lines, any other source over 400) as a lint
+// error, so a PR that crosses it fails (IGS review AR-165, AR165-028; the kit's audit only warns).
+// Every line counts, as in the audit. Split a file that grows past it; never raise the number.
+const SIZE_BUDGET = [
+  {
+    files: ["**/*.ts"],
+    ignores: ["**/*.spec.ts"],
+    rules: { "max-lines": ["error", { max: 400, skipBlankLines: false, skipComments: false }] },
+  },
+  {
+    files: ["**/*.spec.ts"],
+    rules: { "max-lines": ["error", { max: 300, skipBlankLines: false, skipComments: false }] },
+  },
+];
+
 /**
  * The repo's ESLint config: the shared preset plus the folders to ignore (default: the root
  * project's). web/eslint.config.mjs passes its own list, without "web/**" (lint-staged runs it
@@ -15,6 +38,8 @@ const ROOT_IGNORES = ["packages/**", "web/**"];
 export const buildEslintConfig = (options = {}, ignores = ROOT_IGNORES) => [
   { ignores },
   ...buildSharedEslintConfig({ preset: "webdriverio", ...options }),
+  NO_CONSOLE,
+  ...SIZE_BUDGET,
 ];
 
 export default buildEslintConfig({ tsconfigRootDir: import.meta.dirname });

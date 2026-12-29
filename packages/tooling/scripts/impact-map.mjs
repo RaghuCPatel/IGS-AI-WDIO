@@ -38,7 +38,7 @@ import { gitChanges } from "./impact-map/changes.mjs";
 import { conventionFindings } from "./impact-map/conventions.mjs";
 import { addKnowledge } from "./impact-map/knowledge.mjs";
 import { overlap, readCases, readQueries } from "./impact-map/overlap.mjs";
-import { findPackages, readApp, tsFiles } from "./impact-map/sources.mjs";
+import { displayPath, findPackages, readApp, tsFiles } from "./impact-map/sources.mjs";
 
 const fail = (msg) => {
   console.error(`❌ ${msg}`);
@@ -212,7 +212,7 @@ if (opts.out) {
   );
   const wcKept = pruned.ids.filter((id) => g.nodes.get(id).kind === "wc").length;
   console.error(
-    `✅ wrote ${path.relative(cwd, out)}: ${pruned.ids.length} items (${wcKept} mobile-common), ` +
+    `✅ wrote ${displayPath(cwd, out)}: ${pruned.ids.length} items (${wcKept} mobile-common), ` +
       `${pruned.edges.length} links, ${(fs.statSync(out).size / 1e6).toFixed(2)} MB, built in ${((Date.now() - t0) / 1000).toFixed(1)} s`,
   );
 }
@@ -230,7 +230,7 @@ if (opts.affected) {
     const file = fl && [...wcFiles, ...apps.flatMap((a) => a.files)].find((f) => fl.names(f));
     if (file) {
       fail(
-        `--affected: ${path.relative(cwd, file)} line ${fl.line} is in code the map does not track ` +
+        `--affected: ${displayPath(cwd, file)} line ${fl.line} is in code the map does not track ` +
           "(outside every test, PO method, BF and mobile-common item, and using no mobile-common or " +
           "wiring code) - find its callers by hand",
       );
@@ -340,7 +340,7 @@ function gitHead(dir) {
 }
 
 function shownPath(f) {
-  return path.relative(cwd, f).split(path.sep).join("/");
+  return displayPath(cwd, f);
 }
 
 /** The WebdriverIO command that runs these spec files. */

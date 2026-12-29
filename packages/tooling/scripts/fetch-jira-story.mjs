@@ -18,17 +18,21 @@
  *   JIRA_HOST=https://yourcompany.atlassian.net
  *   JIRA_EMAIL=your-email@company.com
  *   JIRA_API_TOKEN=your-api-token
+ * Optional: JIRA_TIMEOUT_MS (per-request timeout, default 30000). A GET that meets 429, 502, 503,
+ * 504, a timeout or a network error is tried again, up to 3 tries in all (lib/http.mjs).
  */
 import * as dotenv from "dotenv";
 import * as fs from "fs";
 import * as path from "path";
 import { readFrameworkApps } from "./lib/framework-config.mjs";
 import { writeStoryNotes } from "./lib/story-notes.mjs";
+import { fetchWithRetry, timeoutFromEnv, truncate } from "./lib/http.mjs";
 import { log } from "@igs/mobile-core/log";
 dotenv.config();
 const JIRA_HOST = process.env.JIRA_HOST;
 const JIRA_EMAIL = process.env.JIRA_EMAIL;
 const JIRA_API_TOKEN = process.env.JIRA_API_TOKEN;
+const JIRA_TIMEOUT_MS = timeoutFromEnv(process.env.JIRA_TIMEOUT_MS);
 if (!JIRA_HOST || !JIRA_EMAIL || !JIRA_API_TOKEN) {
   log.error("Missing Jira configuration in .env file.");
   log.info("Required: JIRA_HOST, JIRA_EMAIL, JIRA_API_TOKEN");
@@ -150,14 +154,13 @@ function adfToMarkdown(node, depth = 0) {
 async function fetchJiraIssue(key) {
   const url = `${JIRA_HOST}/rest/api/3/issue/${key}`;
   const auth = Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString("base64");
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Basic ${auth}`,
-      Accept: "application/json",
-    },
-  });
+  const response = await fetchWithRetry(
+    url,
+    { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" } },
+    { timeoutMs: JIRA_TIMEOUT_MS },
+  );
   if (!response.ok) {
-    const errorText = await response.text();
+    const errorText = truncate(await response.text());
     throw new Error(
       `Failed to fetch ${key}: ${response.status} ${response.statusText}\n${errorText}`,
     );
@@ -170,12 +173,11 @@ async function fetchAcceptanceCriteria(key) {
   const url = `${JIRA_HOST}/rest/api/3/issue/${key}?fields=customfield_10049`;
   const auth = Buffer.from(`${JIRA_EMAIL}:${JIRA_API_TOKEN}`).toString("base64");
   try {
-    const response = await fetch(url, {
-      headers: {
-        Authorization: `Basic ${auth}`,
-        Accept: "application/json",
-      },
-    });
+    const response = await fetchWithRetry(
+      url,
+      { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" } },
+      { timeoutMs: JIRA_TIMEOUT_MS },
+    );
     if (!response.ok) return null;
     const data = await response.json();
     const acField = data.fields?.customfield_10049;

@@ -162,8 +162,10 @@ Dry run / review: `npx sync-kit --config <file> --out <dir>` renders into a fold
 
 Beyond paths and commands: `productName` (document titles), `exampleBf` / `exampleCommit` (naming
 examples), `appPathOverrides` (per-app spec + data paths when an app deviates from the default
-layout), and `audit.rationaleDir` / `audit.rationaleNote` (where the audit rationale docs live; a
-repo without the key has none, and the skills don't cite them).
+layout), `audit.rationaleDir` / `audit.rationaleNote` (where the audit rationale docs live; a
+repo without the key has none, and the skills don't cite them), and `audit.sessionStateGlob` (0.34.0:
+the paths the audit gate's C5.5 keeps out of commits, a `grep -E` pattern such as
+`(^|/)\.state/`; without it C5.5 is reported as unchecked).
 
 Optional, with defaults:
 

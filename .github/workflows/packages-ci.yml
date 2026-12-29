@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # engines: node >=20; 24 is the local development version.
-        node: [20, 24]
+        # engines: node >=22; 24 is the local development version.
+        node: [22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

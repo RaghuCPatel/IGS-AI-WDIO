@@ -2,8 +2,8 @@
 // Runs `node --test` on the `*.test.mjs` files directly inside one folder.
 //
 // Why not `node --test "test/*.test.mjs"`: `node --test` expands a glob itself only from
-// Node 21, and the quotes stop the shell from expanding it, so on Node 20 (the lowest version
-// in `engines` and in the CI matrix) the run fails with "Could not find '…/test/*.test.mjs'".
+// Node 21, and the quotes stop the shell from expanding it, so on Node 20 (supported until
+// 2026-12-29) the run failed with "Could not find '…/test/*.test.mjs'".
 // Listing the files here works on every supported Node version and in any shell (sh in CI,
 // cmd on Windows).
 //

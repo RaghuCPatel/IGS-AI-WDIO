@@ -4,7 +4,7 @@
   "type": "module",
   "description": "IGS test automation on WebdriverIO: the shared framework packages, the mobile (Appium) test project at the root and the web (desktop browser) test project in web/.",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "workspaces": [
     "packages/*"
